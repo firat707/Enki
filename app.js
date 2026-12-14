@@ -647,11 +647,26 @@ function ratio([a, b, n]) {
     (x * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
   return `${a} / ${b} = %${p(a / b)}. ${n - b} bilinmeyen yanıtla ${n} kişi için uç sınırlar %${p(a / n)} – %${p((a + n - b) / n)}. Bu bir güven aralığı değildir.`;
 }
+const evidenceRoles = asMap(["Bağlamsal", "Destekleyici", "Çelişen"]);
+function linkInfo(owner, k) {
+  const meta = owner?.links?.[k];
+  return [meta?.relation, meta?.location, meta?.reason]
+    .filter(Boolean)
+    .join(" · ");
+}
+function quoteLine(owner, k) {
+  return [place(k), linkInfo(owner, k), lookup(k)?.t]
+    .filter(Boolean)
+    .join(" · ");
+}
+function evidenceOwner(id) {
+  return id === "claim" ? claim() : review().rows[id];
+}
 function evidence(arr = [], id) {
   return arr
     .map(
       (k) =>
-        `<div class="tint pt"><div class="row between">${btn("loc:" + k, place(k) + " →", "smallbtn")}${review().locked ? "" : btn("remove:" + id + ":" + k, "Kaldır", "smallbtn danger")}</div><div class="quote">${esc(lookup(k)?.t)}</div></div>`,
+        `<div class="tint pt"><div class="row between">${btn("loc:" + k, place(k) + " →", "smallbtn")}${review().locked ? "" : btn("pick:" + k + ":" + id, "Düzenle", "smallbtn") + btn("remove:" + id + ":" + k, "Kaldır", "smallbtn danger")}</div>${small(linkInfo(evidenceOwner(id), k))}<div class="quote">${esc(lookup(k)?.t)}</div></div>`,
     )
     .join("");
 }
@@ -686,7 +701,7 @@ function compare(id) {
   return ["r1", "r2"]
     .map((k) => {
       let a = claim()[k].rows[id];
-      return `<div class="tint"><b>${roles[k]} · ${esc(a?.a)} / ${esc(a?.r)}</b><p>${esc(a?.note)}</p>${(a?.e || []).map((x) => btn("loc:" + x, place(x), "smallbtn outline")).join("")}</div>`;
+      return `<div class="tint"><b>${roles[k]} · ${esc(a?.a)} / ${esc(a?.r)}</b><p>${esc(a?.note)}</p>${(a?.e || []).map((x) => btn("loc:" + x, place(x), "smallbtn outline") + small(linkInfo(a, x))).join("")}</div>`;
     })
     .join("");
 }
@@ -780,8 +795,19 @@ function picker(k, id) {
     r = review();
   dialog(
     place(k),
-    `<div class="stack"><div class="quote" style="max-height:40vh;overflow:auto">${esc(x.t)}</div>${!r.locked ? `<label>Kanıtın bağlı olduğu alan${sel("target", { ...(!blind() ? { claim: "İddia" } : {}), ...Object.fromEntries(rows().map(([i, , q]) => [i, i + " · " + q])) }, id || "claim")}</label>${btn("attach:" + k, "Kanıtı bağla", "solid")}` : ""}${btn("add:" + k, "Ayrı iddia olarak incele")}</div>`,
+    `<div class="stack"><div class="quote" style="max-height:23vh;overflow:auto">${esc(x.t)}</div>${!r.locked ? `<label>Kanıtın bağlı olduğu alan${sel("target", { ...(!blind() ? { claim: "İddia" } : {}), ...Object.fromEntries(rows().map(([i, , q]) => [i, i + " · " + q])) }, id || "claim")}</label><label>Kanıtın rolü${sel("relation", evidenceRoles, "Bağlamsal")}</label><label>Kaynak ayrıntısı<input id="linkLocation" maxlength="160" placeholder="Örn. Tablo 3, satır 2, sütun B"></label><label>Kısa gerekçe<textarea id="linkReason" maxlength="1500" rows="2" placeholder="Bu bölüm iddiayı nasıl etkiliyor?"></textarea></label>${btn("attach:" + k, "Kanıtı bağla", "solid")}` : ""}${btn("add:" + k, "Ayrı iddia olarak incele")}</div>`,
   );
+  if (!r.locked) {
+    const target = $("#target");
+    const loadLink = () => {
+      const link = evidenceOwner(target.value)?.links?.[k];
+      $("#relation").value = link?.relation || "Bağlamsal";
+      $("#linkLocation").value = link?.location || "";
+      $("#linkReason").value = link?.reason || "";
+    };
+    target.onchange = loadLink;
+    loadLink();
+  }
 }
 function edit(existing, k) {
   let q = claim(),
@@ -817,7 +843,7 @@ function report() {
  <div class="pt mb">${call((r.locked ? "Kilitli" : "Taslak") + " · " + (r.decision || "Karar verilmedi"))}</div>
  ${doc.dual ? small(stats(q)) : ""}${listFields(r)}
  ${q.ratio ? call(ratio(q.ratio)) : ""}
- ${q.evidence.map((k) => `<p class="quote">${esc(place(k))} · ${esc(lookup(k)?.t)}</p>`).join("")}
+ ${q.evidence.map((k) => `<p class="quote">${esc(quoteLine(q, k))}</p>`).join("")}
  ${example(q) ? call(example(q)) : ""}${findings(q, false)}<h3 class="pt">Yerel kontrol soruları</h3>
  ${tips(q.t, q.path)
    .map(
@@ -832,7 +858,7 @@ function report() {
        .filter(([id]) => v.rows[id])
        .map(([id, , t]) => {
          let a = v.rows[id];
-         return `<div class="linebox printrow"><b>${id} · ${esc(a.a)} / ${esc(a.r)} ${valid(a) ? "" : "(Eksik)"}</b> ${esc(t)}<p>${esc(a.note)}</p>${(a.e || []).map((k) => `<p class="quote">${esc(place(k))} · ${esc(lookup(k)?.t)}</p>`).join("")}</div>`;
+         return `<div class="linebox printrow"><b>${id} · ${esc(a.a)} / ${esc(a.r)} ${valid(a) ? "" : "(Eksik)"}</b> ${esc(t)}<p>${esc(a.note)}</p>${(a.e || []).map((k) => `<p class="quote">${esc(quoteLine(a, k))}</p>`).join("")}</div>`;
        })
        .join("")}`;
    })
@@ -861,9 +887,7 @@ function exportData(format) {
             answer: a.a || "",
             report: a.r || "",
             note: a.note || "",
-            evidence: (a.e || [])
-              .map((k) => place(k) + " · " + lookup(k)?.t)
-              .join(" | "),
+            evidence: (a.e || []).map((k) => quoteLine(a, k)).join(" | "),
             verdict: q[role].decision,
             stage: status(q[role]),
           };
@@ -1134,7 +1158,16 @@ async function action(cmd, button) {
         id === "claim" ? claim().evidence : (review().rows[id] ??= { e: [] }).e;
       if (op === "attach") {
         if (!arr.includes(ref)) arr.push(ref);
-      } else if (arr.includes(ref)) arr.splice(arr.indexOf(ref), 1);
+        const links = (evidenceOwner(id).links ??= {});
+        links[ref] = {
+          relation: $("#relation").value,
+          location: $("#linkLocation").value.trim(),
+          reason: $("#linkReason").value.trim(),
+        };
+      } else if (arr.includes(ref)) {
+        arr.splice(arr.indexOf(ref), 1);
+        delete evidenceOwner(id).links?.[ref];
+      }
       dlg.close();
       save();
       if (id === "claim") shift("feedback");
