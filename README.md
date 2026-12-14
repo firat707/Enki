@@ -9,11 +9,66 @@ Enki, araştırmaların ve araştırma önerilerinin bilimsel ve yöntemsel değ
 - Karma yöntem çalışmalarında 1, uygun nicel kategori (2, 3 ya da 4) ve 5 numaralı ölçütlerin birlikte uygulanması ve 5.5 ölçütü için uyarı.
 - İki değerlendirici ve uzlaşı sütunları, yüzde uyum ve Cohen'in kappa katsayısı.
 - Ölçüt bazındaki tablonun ve verilerin dışa aktarımı (HTML, CSV).
-- Hesap başına bir ücretsiz deneme. İkinci denemede ücretli paketler (5 değerlendirme ya da 50.000 kelime, 10 değerlendirme ya da 100.000 kelime, sınırsız değerlendirme; isteğe bağlı insan editör değerlendirmesi) ve talep formu gösterilir. Talepler sayfa sahibinin görebildiği "Gelen talepler" bölümünde listelenir.
+- Kayıt ve giriş: e-posta doğrulamalı hesap, şifre sıfırlama.
+- Her yeni hesaba bir ücretsiz değerlendirme hakkı tanımlanır. Hak bittiğinde ücretli paketler ve talep formu gösterilir: 5 değerlendirme ya da 50.000 kelime (1.000 TL), 10 değerlendirme ya da 100.000 kelime (1.800 TL), sınırsız değerlendirme (7.000 TL). Her pakete deneyimli insan editör değerlendirmesi eklenebilir (2.500 TL).
+- Kullanıcının yapay zekâ değerlendirmeleri hesabına kaydedilir ve "Hesabım" bölümünden yeniden listeye eklenebilir.
+- Yönetici hesabı gelen talepleri görür, ödeme alındıktan sonra "Paketi tanımla" ile hakları tek tıkla tanımlar ve talepleri CSV olarak indirir.
 
-## Çalışma ortamı
+## Dosyalar
 
-`index.html` tek dosyalık bir sayfadır ve claude.ai artifact ortamında çalışacak biçimde yazılmıştır. Yapay zekâ çağrısı (`sample`), dosya indirme (`downloads`), kullanıcı kimliği (`user`) ve veri saklama (`db`) bu ortamın `window.claude.use()` arayüzü üzerinden sağlanır. Gerekli yetenek bildirimi `capabilities.json` dosyasındadır. Sayfa bu ortamın dışında açıldığında çalışma ekleme, elle değerlendirme, uyum hesabı ve dışa aktarma çalışır. Yapay zekâ önerisi, deneme hakkı ve talep kaydı ise çalışmaz.
+| Yol | İçerik |
+|---|---|
+| `index.html` | Web sürümü (GitHub Pages). Supabase ile çalışır. |
+| `config.js` | Supabase proje adresi ve genel (anon) anahtar. |
+| `supabase/migrations/0001_enki.sql` | Veritabanı şeması, güvenlik kuralları (RLS), paket hakkı işlevleri. |
+| `supabase/functions/appraise/index.ts` | Yapay zekâ değerlendirmesini sunucuda yapan Edge Function. |
+| `claude-artifact/` | Aynı aracın claude.ai artifact ortamında çalışan önceki sürümü. |
+
+## Paket kuralları
+
+- Deneme: 1 değerlendirme, kelime sınırı yok.
+- 5 ve 10 değerlendirmelik paketlerde değerlendirme sayısı ve kelime sayısı birlikte izlenir. Bir değerlendirme için en az bir değerlendirme hakkı ve çalışmanın kelime sayısı kadar kelime hakkı gerekir. Hangisi önce biterse paket o anda biter.
+- Kelime sayısı, kaynakça çıkarıldıktan sonra yapay zekâya gönderilen metin üzerinden sunucuda hesaplanır.
+- Hak, yapay zekâ çağrısından önce ayrılır. Çağrı başarısız olursa hak iade edilir.
+- Paket fiyatı sunucuda hesaplanır; tarayıcıdan gönderilen tutar dikkate alınmaz.
+
+## Kurulum
+
+Aşağıdaki adımlar hesap açma ve ücretli hizmet kullanımı içerdiği için kurum adına yapılmalıdır.
+
+1. https://supabase.com adresinde bir hesap ve yeni bir proje oluşturun (bölge olarak Avrupa'daki bir bölge, örneğin Frankfurt, seçilebilir).
+2. Supabase panelinde SQL Editor'ü açın, `supabase/migrations/0001_enki.sql` dosyasının içeriğini yapıştırıp çalıştırın.
+3. Authentication > Sign In / Providers bölümünde e-posta ile kaydın açık olduğunu ve "Confirm email" seçeneğinin işaretli olduğunu denetleyin.
+4. Authentication > URL Configuration bölümünde Site URL alanına `https://firat707.github.io/Enki/` yazın ve aynı adresi Redirect URLs listesine ekleyin.
+5. https://console.anthropic.com adresinden bir API anahtarı oluşturun. Kullanım, çağrı başına ücretlendirilir.
+6. Supabase CLI ile Edge Function'ı yükleyin:
+
+   ```
+   supabase login
+   supabase link --project-ref PROJE-KIMLIGI
+   supabase secrets set ANTHROPIC_API_KEY=...
+   supabase functions deploy appraise
+   ```
+
+   İsteğe bağlı değişkenler: `ENKI_MODEL` (varsayılan `claude-opus-5-5`), `ENKI_EFFORT` (varsayılan `medium`), `ENKI_ALLOWED_ORIGIN` (örneğin `https://firat707.github.io`).
+7. `config.js` dosyasına Project Settings > API sayfasındaki proje adresini ve anon anahtarını yazın.
+8. Sayfadan kendi hesabınızla kayıt olun, e-postanızı doğrulayın, ardından SQL Editor'de kendinizi yönetici yapın:
+
+   ```sql
+   update public.profiles set is_admin = true where email = 'sizin@adresiniz';
+   ```
+
+Anthropic API anahtarı yalnızca Supabase gizli değişkeni olarak tutulur. Depoya, `config.js` dosyasına ya da sayfaya yazılmaz.
+
+### Bilinen sınırlar
+
+- Supabase ücretsiz planında bir Edge Function çağrısı yaklaşık 150 saniye ile sınırlıdır. Uzun makalelerde süre aşılırsa `ENKI_EFFORT=low` ayarı denenebilir ya da ücretli plana geçilebilir.
+- Supabase'in yerleşik e-posta gönderimi saatlik düşük bir sınıra sahiptir. Gerçek kullanımda Authentication > SMTP Settings bölümünden kurumun e-posta sunucusu tanımlanmalıdır.
+- KVKK aydınlatma ve onay metinleri taslaktır; kurumun hukuki metniyle karşılaştırılmalıdır.
+
+## Veri
+
+Hesap bilgileri, paket hakları, talepler ve değerlendirme sonuçları MitrÆnlil'in Supabase veritabanında tutulur. Makale metni değerlendirme için yapay zekâ hizmetine gönderilir, veritabanına kaydedilmez.
 
 ## Bilimsel temel
 

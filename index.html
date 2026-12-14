@@ -128,11 +128,24 @@ td select{min-width:118px;padding:6px 8px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.grp td{padding-inline-start:0}.stack tr.grp td::before{content:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<style>
+.acct{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.acct .muted{font-size:14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{min-height:36px;padding:4px 14px}
+.tabs button.on{background:var(--ink);color:#fff}
+.ainfo{margin:8px 0 0;font-size:14px}
+.st{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--line)}
+.st.yeni{border-color:var(--red);color:var(--red)}.st.onaylandi{border-color:var(--green);color:var(--green)}
+</style>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="top"><div class="wrap">
 <a class="brand" href="https://mitranlil.tr/"><b>MitrÆnlil AI</b><i>Akıllı kurumlara doğru.</i></a>
 <span class="pill"><span class="dot"></span>Enki · Karma Yöntem Değerlendirme Editörü</span>
+<span class="acct" id="acct"></span>
 </div></div>
 <header class="hero"><div class="wrap hgrid">
 <div>
@@ -209,9 +222,16 @@ td select{min-width:118px;padding:6px 8px}
 <div id="agree"></div>
 </div></section>
 
+<section id="hesap" hidden><div class="wrap">
+<h2>Hesabım</h2>
+<p id="entline" class="muted"></p>
+<div class="row"><button id="histload" type="button">Yenile</button><button id="buymore" type="button">Ek değerlendirme hakkı talep et</button><span class="muted" id="histstate"></span></div>
+<div id="histlist" style="margin-top:12px"></div>
+</div></section>
+
 <section id="talepler" hidden><div class="wrap">
 <h2>Gelen talepler</h2>
-<p class="muted">Bu bölümü yalnızca sayfa sahibi görür. Talep formundan kaydedilen başvurular ve kullanılan deneme hakları burada listelenir.</p>
+<p class="muted">Bu bölümü yalnızca yönetici hesapları görür. Ödemesi alınan bir talep için Paketi tanımla düğmesi, ilgili hesabın değerlendirme haklarını tanımlar.</p>
 <div class="row"><button id="reqload" type="button">Yenile</button><button id="reqcsv" type="button">CSV indir</button><span class="muted" id="reqstate"></span></div>
 <div id="reqlist" style="margin-top:12px"></div>
 </div></section>
@@ -227,7 +247,7 @@ td select{min-width:118px;padding:6px 8px}
 <p>Hong, Q. N., Pluye, P., Fàbregues, S., Bartlett, G., Boardman, F., Cargo, M., Dagenais, P., Gagnon, M.-P., Griffiths, F., Nicolau, B., O'Cathain, A., Rousseau, M.-C., &amp; Vedel, I. (2018). <i>Mixed Methods Appraisal Tool (MMAT), version 2018</i> (Registration of Copyright No. 1148552). Canadian Intellectual Property Office, Industry Canada.</p>
 <p>Landis, J. R., &amp; Koch, G. G. (1977). The measurement of observer agreement for categorical data. <i>Biometrics, 33</i>(1), 159–174. https://doi.org/10.2307/2529310</p>
 </div>
-<p class="note">Cohen'in kappa katsayısı Yes, No ve Can't tell olmak üzere üç kategori üzerinden, yalnızca iki değerlendiricinin de yanıt verdiği ölçütler için hesaplanır. Çalışma kayıtları yalnızca bu tarayıcıda saklanır ve başka bir cihazda görünmez. Ücretsiz deneme hakkı claude.ai hesabınıza bağlı olarak kaydedilir. Talep formuna yazdığınız bilgiler, talebinizin yanıtlanması için MitrÆnlil tarafından görülebilecek biçimde saklanır.</p>
+<p class="note">Cohen'in kappa katsayısı Yes, No ve Can't tell olmak üzere üç kategori üzerinden, yalnızca iki değerlendiricinin de yanıt verdiği ölçütler için hesaplanır. Çalışma listesi ve değerlendirici yanıtları bu tarayıcıda saklanır. Hesap bilgileriniz, kalan değerlendirme haklarınız ve yapay zekâ değerlendirme sonuçlarınız MitrÆnlil veritabanında hesabınıza bağlı olarak tutulur. Değerlendirme için gönderilen makale metni yapay zekâ hizmetine iletilir, ancak veritabanında saklanmaz. Talep formuna yazdığınız bilgiler, talebinizin yanıtlanması için MitrÆnlil tarafından görülebilecek biçimde saklanır.</p>
 <div class="sign"><span><b>Enki</b>, bir MitrÆnlil ürünüdür.</span><span>© 2026 Mitranlil Yapay Zekâ Entegrasyon Çözümleri A.Ş. · <a href="https://mitranlil.tr/">mitranlil.tr</a></span></div>
 </div></footer>
 
@@ -262,6 +282,24 @@ td select{min-width:118px;padding:6px 8px}
 <div class="mailbox"><div>Talebinizi e-posta ile de iletebilirsiniz: <code>bilgi@mitranlil.tr</code></div>
 <div class="row" style="margin-top:10px"><a id="mailbtn" target="_blank" rel="noopener">E-posta uygulamasında aç</a><button type="button" id="copyreq">Talep metnini kopyala</button></div></div>
 </div>
+</div>
+</dialog>
+
+<dialog id="authdlg" aria-labelledby="authtitle">
+<div class="dh"><h2 id="authtitle">Hesap</h2><button type="button" id="authclose">Kapat</button></div>
+<div class="db">
+<div class="tabs" id="authtabs"><button type="button" data-m="in">Giriş</button><button type="button" data-m="up">Kayıt ol</button><button type="button" data-m="reset">Şifremi unuttum</button></div>
+<form id="authform" novalidate>
+<div class="fgrid">
+<div class="full" data-f="name"><label for="aname">Ad soyad</label><input type="text" id="aname" autocomplete="name"></div>
+<div class="full" data-f="inst"><label for="ainst">Kurum</label><input type="text" id="ainst" autocomplete="organization"></div>
+<div class="full" data-f="mail"><label for="amail">E-posta</label><input type="email" id="amail" autocomplete="email"></div>
+<div class="full" data-f="pass"><label for="apass">Şifre</label><input type="password" id="apass" autocomplete="current-password" minlength="8"></div>
+</div>
+<label class="consent" data-f="ok"><input type="checkbox" id="aok"><span>Hesap bilgilerimin ve değerlendirme sonuçlarımın hizmetin sunulması amacıyla MitrÆnlil tarafından saklanmasını kabul ediyorum.</span></label>
+<div class="row" style="margin-top:12px"><button class="pri" type="submit" id="asend">Giriş yap</button></div>
+<p class="muted ainfo" id="aerr" role="alert"></p>
+</form>
 </div>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -375,66 +413,7 @@ async function onFiles(files){
 }
 
 /* YZ */
-function prompt(s,forced){
- let text=trimRefs(s.text);const LIM=160000;let cut='';
- if(text.length>LIM){text=text.slice(0,LIM);cut='\n[Metin uzunluk sınırı nedeniyle burada kesildi]'}
- const force=forced?`\nThe human reviewer has fixed the category as ${forced.cat}${forced.cat==='5'?' with quantitative component '+forced.qc:''}. Use exactly this category and answer the criteria that apply to it.\n`:'';
- return `You assist a human reviewer who appraises ONE empirical study with the Mixed Methods Appraisal Tool (MMAT), version 2018 (Hong et al., 2018). Your output is only a suggestion that the human appraiser will verify against the article.
-
-Procedure
-1. Screening questions (all studies):
-S1. Are there clear research questions?
-S2. Do the collected data allow to address the research questions?
-2. Choose ONE category of study design:
-"1" Qualitative: a qualitative approach is used to explore or understand a phenomenon; data such as interviews, focus groups, observation or documents are analysed qualitatively (e.g., ethnography, phenomenology, grounded theory, qualitative case study, qualitative description).
-"2" Quantitative randomized controlled trial: participants are allocated to intervention and control groups by randomization.
-"3" Quantitative non-randomized: a quantitative study that estimates the effect of an intervention or exposure without randomized allocation (e.g., non-randomized controlled trial, controlled or uncontrolled before-after study, cohort, case-control, analytic cross-sectional study).
-"4" Quantitative descriptive: a quantitative study that describes a phenomenon or variables without estimating an intervention or exposure effect (e.g., survey, incidence or prevalence study, descriptive cross-sectional study, case series, scale or instrument development with only quantitative data).
-"5" Mixed methods: the study combines at least one qualitative and one quantitative method, and the components are related to each other (e.g., convergent, explanatory sequential, exploratory sequential designs). For "5" also choose "quant_component": "2", "3" or "4", the category that best fits the quantitative component.
-3. Criteria to answer: for categories 1 to 4 the five criteria of that category; for category 5 criteria 1.1 to 1.5, the five criteria of the chosen quantitative component, and 5.1 to 5.5.
-1.1 Is the qualitative approach appropriate to answer the research question?
-1.2 Are the qualitative data collection methods adequate to address the research question?
-1.3 Are the findings adequately derived from the data?
-1.4 Is the interpretation of results sufficiently substantiated by data?
-1.5 Is there coherence between qualitative data sources, collection, analysis and interpretation?
-2.1 Is randomization appropriately performed?
-2.2 Are the groups comparable at baseline?
-2.3 Are there complete outcome data?
-2.4 Are outcome assessors blinded to the intervention provided?
-2.5 Did the participants adhere to the assigned intervention?
-3.1 Are the participants representative of the target population?
-3.2 Are measurements appropriate regarding both the outcome and intervention (or exposure)?
-3.3 Are there complete outcome data?
-3.4 Are the confounders accounted for in the design and analysis?
-3.5 During the study period, is the intervention administered (or exposure occurred) as intended?
-4.1 Is the sampling strategy relevant to address the research question?
-4.2 Is the sample representative of the target population?
-4.3 Are the measurements appropriate?
-4.4 Is the risk of nonresponse bias low?
-4.5 Is the statistical analysis appropriate to answer the research question?
-5.1 Is there an adequate rationale for using a mixed methods design to address the research question?
-5.2 Are the different components of the study effectively integrated to answer the research question?
-5.3 Are the outputs of the integration of qualitative and quantitative components adequately interpreted?
-5.4 Are divergences and inconsistencies between quantitative and qualitative results adequately addressed?
-5.5 Do the different components of the study adhere to the quality criteria of each tradition of the methods involved?
-For 5.5, judge whether the qualitative component and the quantitative component each meet the criteria of their own tradition; the overall quality of a mixed methods study cannot exceed the quality of its weakest component.
-${force}
-Rules
-- Answer each criterion with exactly "Yes", "No" or "Can't tell". Use "Can't tell" when the paper does not report enough information to judge. Do not infer what is not reported.
-- Do not compute any total or overall score.
-- "justification": one or two complete sentences in formal academic Turkish explaining the answer, without dashes.
-- "evidence": a short passage (at most 40 words) copied character for character from the article text below, or "" if no passage supports the answer. Never paraphrase inside "evidence".
-- "page": the number from the nearest preceding [[Sayfa N]] marker, or null.
-- "citation": first author surname and year in APA 7 in-text form (e.g., "Unwin et al., 2021"), "title": the article title.
-- "category_reasoning": two or three sentences in formal academic Turkish.
-
-Return ONLY one JSON object, no other text:
-{"citation":"","title":"","category":"1|2|3|4|5","quant_component":"2|3|4|null","category_reasoning":"","screening":{"S1":{"answer":"","justification":"","evidence":"","page":null},"S2":{...}},"criteria":{"<id>":{"answer":"","justification":"","evidence":"","page":null}}}
-
-ARTICLE TEXT
-<<<
-${text}${cut}
->>>`}
+/* istem metni sunucu işlevinde kurulur: supabase/functions/appraise */
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('Yanıt biçimi okunamadı.');return JSON.parse(t.slice(a,b+1))}
 function clean(j,s){
  const out={citation:String(j.citation||''),title:String(j.title||''),category:String(j.category||'').replace(/\D/g,'').slice(0,1),quant_component:j.quant_component?String(j.quant_component).replace(/\D/g,'').slice(0,1):'',category_reasoning:String(j.category_reasoning||''),criteria:{},at:new Date().toLocaleString('tr-TR')};
@@ -447,22 +426,33 @@ function clean(j,s){
   out.criteria[id]=r}
  return out}
 async function appraise(s,forced){
- if(!sample){toast('Yapay zekâ bu görünümde kullanılamıyor.');return true}
+ if(!sb){toast('Sunucu bağlantısı yapılandırılmamış.');return true}
  if(!s.text){toast('Bu çalışmanın metni bu tarayıcıda yok. Dosyayı yeniden ekleyin.');return true}
- const g=await gate(s);if(!g.ok)return false;
- s.status='çalışıyor';s.error='';renderList();
- let okRun=false;
+ if(!session){openAuth('in','Değerlendirme için giriş yapın ya da ücretsiz bir hesap oluşturun.');return false}
+ const prev=s.status;s.status='çalışıyor';s.error='';renderList();
+ let go=true;
  try{
-  const r=await sample(prompt(s,forced),{modelTier:'complex',cache:false});
-  const j=clean(parseJSON(r.text||''),s);
-  if(!j.category)throw new Error('Kategori önerisi alınamadı.');
-  s.ai=j;
-  if(forced){s.cat=forced.cat;s.qc=forced.qc||''}else{s.cat=j.category;s.qc=j.quant_component}
-  if(j.citation&&(!s.renamed))s.name=j.citation;
-  s.status='tamam';okRun=true;if(r.truncated)s.error='Yanıt kısaltılmış olabilir; eksik ölçütleri denetleyin.'
- }catch(e){s.status='hata';s.error=(e&&e.code==='rate_limited')?'Kullanım sınırına ulaşıldı. Bir süre sonra yeniden deneyin.':(e&&e.code==='not_granted')?'Yapay zekâ izni verilmedi.':(e.message||'Değerlendirme tamamlanamadı.')}
- if(g.reserved&&!okRun)await releaseTrial();
- save();renderAll();renderTrial();return true}
+  const {data}=await sb.auth.getSession();session=data.session;
+  if(!session){s.status=prev;openAuth('in','Oturumunuzun süresi doldu. Yeniden giriş yapın.');go=false}
+  else{
+   const res=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/functions/v1/appraise',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:CFG.supabaseAnonKey},
+    body:JSON.stringify({text:trimRefs(s.text).slice(0,160000),forced:forced||null,name:s.name})});
+   let r={};try{r=await res.json()}catch(e){}
+   if(res.status===402){if(r.entitlement)ent=r.entitlement;renderTrial();s.status=prev;go=false;openPay(true)}
+   else if(!res.ok)throw new Error(r.error||('Sunucu hatası ('+res.status+').'));
+   else{
+    const j=clean(parseJSON(r.text||''),s);
+    if(!j.category)throw new Error('Kategori önerisi alınamadı.');
+    s.ai=j;
+    if(forced){s.cat=forced.cat;s.qc=forced.qc||''}else{s.cat=j.category;s.qc=j.quant_component}
+    if(j.citation&&(!s.renamed))s.name=j.citation;
+    s.status='tamam';if(r.truncated)s.error='Yanıt kısaltılmış olabilir; eksik ölçütleri denetleyin.';
+    if(r.entitlement){ent=r.entitlement;renderTrial()}
+    if(r.appraisal_id){s.aid=r.appraisal_id;sb.from('appraisals').update({client_result:j,study_name:s.name}).eq('id',r.appraisal_id).then(()=>loadHist())}
+   }}
+ }catch(e){s.status='hata';s.error=e.message||'Değerlendirme tamamlanamadı.'}
+ save();renderAll();return go}
 async function runAll(){if(busy)return;busy=true;$('#runall').disabled=true;
  for(const s of S.studies.filter(x=>x.status==='bekliyor'||x.status==='hata'))if(!(await appraise(s)))break;
  busy=false;$('#runall').disabled=false}
@@ -573,8 +563,7 @@ function tableHTML(){
  h+=`</tbody></table><p style="font:10pt 'Times New Roman',serif;margin:6pt 0 0"><i>Not.</i> ✓ = Yes; ✗ = No; ? = Can't tell. Boş hücreler ilgili kategoriye uygulanmayan ölçütleri gösterir. Toplam puan hesaplanmamıştır (Hong, Pluye vd., 2018).</p>`;
  return h}
 async function save2(name,data,mime){
- if(downloads){try{await downloads.save({filename:name,data:new Blob([data],{type:mime})});toast(name+' kaydedildi.');return}catch(e){toast('Dosya kaydedilmedi.');return}}
- toast('Bu görünümde dosya indirilemiyor. Kopyala düğmesini kullanın.')}
+ try{const u=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);toast(name+' indirildi.')}catch(e){toast('Dosya indirilemedi.')}}
 $('#dlcsv').onclick=()=>save2('mmat2018_degerlendirme.csv',csv(),'text/csv');
 $('#dlhtml').onclick=()=>save2('mmat2018_tablo.html','<!DOCTYPE html><meta charset="utf-8"><body>'+tableHTML()+'</body>','text/html');
 $('#copycsv').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('CSV metni kopyalandı.')}catch(e){toast('Kopyalama izni verilmedi.')}};
@@ -600,96 +589,158 @@ $('#src').onchange=renderMatrix;$('#pair').onchange=renderAgree;
 
 if(window.pdfjsLib){try{pdfjsLib.GlobalWorkerOptions.workerSrc=''}catch(e){}}else $('#pdfstate').textContent='PDF okuyucu yüklenemedi; metni yapıştırarak ekleyebilirsiniz.';
 
-/* deneme hakkı ve talep */
-const MAIL='bilgi@mitranlil.tr',PRICE={p5:1000,p10:1800,pinf:7000},EDIT=2500,SVC={p5:'5 değerlendirme ya da 50.000 kelime',p10:'10 değerlendirme ya da 100.000 kelime',pinf:'Sınırsız değerlendirme',ai:'Yapay zekâ destekli değerlendirme',ex:'Uzman akademisyen değerlendirmesi ve dönüt'},TKEY='enki.trial.v1';
-let user=null,db=null,vid=null,owner=false,acctMail='',trial=null,lastReq=null;
-const tl=n=>n.toLocaleString('tr-TR')+' TL';
-const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
-const idReady=(async()=>{
- try{user=window.claude?await window.claude.use('user'):null}catch(e){user=null}
- try{owner=(await user?.isOwner())??false}catch(e){owner=false}
- try{vid=user?await user.id():null}catch(e){vid=null}
- try{const p=user?await user.me():null;acctMail=(p&&p.email)||''}catch(e){acctMail=''}
- try{db=window.claude?await window.claude.use('db'):null}catch(e){db=null}
-})();
-async function trialInfo(){
- await within(idReady,20000);
- if(owner)return{owner:true};
- if(db&&vid){const snap=await within(db.doc('trials/'+vid).get(),10000);
-  if(!snap)return{err:true};
-  if(snap.exists){const d=snap.data()||{};return{used:true,study:d.study||null}}
-  return{used:false}}
- let l=null;try{l=JSON.parse(localStorage.getItem(TKEY)||'null')}catch(e){}
- return l?{used:true,study:l.study||null,local:true}:{used:false,local:true}}
-async function gate(s){
- let t;try{t=await trialInfo()}catch(e){t={err:true}}
- trial=t;
- if(t.owner)return{ok:true};
- if(t.err){toast('Deneme hakkı denetlenemedi. Bir süre sonra yeniden deneyin.');return{ok:false}}
- if(t.used){if(t.study&&t.study===s.id)return{ok:true};renderTrial();openPay(true);return{ok:false}}
- const rec={at:Date.now(),study:s.id};
- try{if(db&&vid)await db.doc('trials/'+vid).set(rec);localStorage.setItem(TKEY,JSON.stringify(rec))}catch(e){toast('Deneme hakkı kaydedilemedi. Bir süre sonra yeniden deneyin.');return{ok:false}}
- trial={used:true,study:s.id};renderTrial();return{ok:true,reserved:true}}
-async function releaseTrial(){try{if(db&&vid)await db.doc('trials/'+vid).delete()}catch(e){}try{localStorage.removeItem(TKEY)}catch(e){}trial={used:false}}
+/* hesap, değerlendirme hakları ve talepler (Supabase) */
+const MAIL='bilgi@mitranlil.tr',PRICE={p5:1000,p10:1800,pinf:7000},EDIT=2500,SVC={p5:'5 değerlendirme ya da 50.000 kelime',p10:'10 değerlendirme ya da 100.000 kelime',pinf:'Sınırsız değerlendirme'};
+const CFG=window.ENKI_CONFIG||{};
+const cfgOk=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&/^https:\/\//.test(CFG.supabaseUrl)&&!/BURAYA/.test(CFG.supabaseUrl+CFG.supabaseAnonKey));
+const sb=(window.supabase&&cfgOk)?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey):null;
+sample=sb?{}:null;
+let session=null,profile=null,ent=null,lastReq=null,authMode='in';
+const tl=n=>Number(n||0).toLocaleString('tr-TR')+' TL';
+const here=()=>location.href.split('#')[0].split('?')[0];
+const later=f=>setTimeout(f,0);
+
+function noRights(e){return !!e&&!e.unlimited&&((e.appraisals_left!=null&&e.appraisals_left<1)||(e.words_left!=null&&e.words_left<=0))}
+function entText(e){if(!e)return'';
+ if(e.unlimited)return'Sınırsız değerlendirme hakkınız var';
+ if(e.package==='deneme')return noRights(e)?'Ücretsiz deneme hakkınız kullanıldı':'Ücretsiz deneme: 1 değerlendirme hakkınız var';
+ return 'Kalan hak: '+(e.appraisals_left??'sınırsız')+' değerlendirme'+(e.words_left!=null?', '+Number(e.words_left).toLocaleString('tr-TR')+' kelime':'')}
 function renderTrial(){const el=$('#trialstate');if(!el)return;
- if(!trial){el.hidden=true;return}
- el.hidden=false;el.className='tpill';
- if(trial.owner){el.textContent='Sahip görünümü: deneme sınırı uygulanmaz'}
- else if(trial.used){el.classList.add('no');el.textContent='Ücretsiz deneme hakkınız kullanıldı'}
- else{el.classList.add('ok');el.textContent='Ücretsiz deneme: 1 değerlendirme hakkınız var'}}
+ if(!session||!ent){el.hidden=true;return}
+ el.hidden=false;el.className='tpill '+(noRights(ent)?'no':'ok');el.textContent=entText(ent);
+ $('#entline').textContent=entText(ent)+'.'+(ent.editor?' İnsan editör değerlendirmesi paketinize eklenmiştir.':'')}
+function renderAcct(){const a=$('#acct');
+ if(!sb){a.innerHTML='';return}
+ if(session){a.innerHTML='<span class="muted">'+esc(session.user.email)+'</span><button type="button" id="logout">Çıkış</button>';
+  $('#logout').onclick=async()=>{await sb.auth.signOut();toast('Oturum kapatıldı.')};
+  $('#hesap').hidden=false;$('#aistate').textContent='Yapay zekâ önerileri kullanılabilir.'}
+ else{a.innerHTML='<button type="button" id="loginbtn">Giriş yap</button><button type="button" class="pri" id="signupbtn">Kayıt ol</button>';
+  $('#loginbtn').onclick=()=>openAuth('in');$('#signupbtn').onclick=()=>openAuth('up');
+  $('#hesap').hidden=true;$('#talepler').hidden=true;
+  $('#aistate').textContent='Değerlendirme için giriş yapmanız gerekir. Yeni hesaplara bir ücretsiz değerlendirme hakkı tanımlanır.'}}
+async function loadAccount(){
+ if(!sb||!session){profile=null;ent=null;renderAcct();renderTrial();return}
+ const uid=session.user.id;
+ try{const [p,e]=await Promise.all([sb.from('profiles').select('*').eq('id',uid).maybeSingle(),sb.from('entitlements').select('*').eq('user_id',uid).maybeSingle()]);
+  profile=p.data||null;ent=e.data||null}catch(e){}
+ renderAcct();renderTrial();loadHist();
+ if(profile&&profile.is_admin){$('#talepler').hidden=false;loadReqs()}else $('#talepler').hidden=true}
+
+/* giriş ve kayıt */
+function setMode(m){authMode=m;
+ for(const b of document.querySelectorAll('#authtabs button'))b.classList.toggle('on',b.dataset.m===m);
+ $('#authtabs').hidden=(m==='new');
+ const show={name:m==='up',inst:m==='up',mail:m!=='new',pass:m!=='reset',ok:m==='up'};
+ for(const el of document.querySelectorAll('#authform [data-f]'))el.hidden=!show[el.dataset.f];
+ $('#apass').autocomplete=(m==='in')?'current-password':'new-password';
+ $('label[for=apass]').textContent=m==='new'?'Yeni şifre (en az 8 karakter)':m==='up'?'Şifre (en az 8 karakter)':'Şifre';
+ $('#authtitle').textContent={in:'Giriş',up:'Kayıt ol',reset:'Şifre sıfırlama',new:'Yeni şifre'}[m];
+ $('#asend').textContent={in:'Giriş yap',up:'Hesap oluştur',reset:'Sıfırlama bağlantısı gönder',new:'Yeni şifreyi kaydet'}[m];
+ $('#aerr').textContent=''}
+function openAuth(m,msg){if(!sb){toast('Sunucu bağlantısı yapılandırılmamış.');return}
+ setMode(m);if(msg)$('#aerr').textContent=msg;const d=$('#authdlg');if(!d.open)d.showModal();
+ (m==='new'?$('#apass'):m==='up'?$('#aname'):$('#amail')).focus()}
+function authErr(e){const m=String(e&&e.message||'');
+ if(/invalid login credentials/i.test(m))return'E-posta ya da şifre hatalı.';
+ if(/email not confirmed/i.test(m))return'E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzdaki doğrulama bağlantısını açın.';
+ if(/already registered|already exists/i.test(m))return'Bu e-posta adresiyle bir hesap zaten var. Giriş yapabilir ya da şifrenizi sıfırlayabilirsiniz.';
+ if(/password/i.test(m)&&/(least|short|weak)/i.test(m))return'Şifre yeterince güçlü değil. En az 8 karakter kullanın.';
+ if(/rate limit|too many/i.test(m))return'Çok fazla deneme yapıldı. Bir süre sonra yeniden deneyin.';
+ return'İşlem tamamlanamadı. '+m}
+for(const b of document.querySelectorAll('#authtabs button'))b.onclick=()=>setMode(b.dataset.m);
+$('#authclose').onclick=()=>$('#authdlg').close();
+$('#authform').onsubmit=async ev=>{ev.preventDefault();if(!sb)return;
+ const out=$('#aerr');out.textContent='';const mail=$('#amail').value.trim(),pass=$('#apass').value;
+ if(authMode!=='new'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){out.textContent='Geçerli bir e-posta adresi yazın.';return}
+ if((authMode==='up'||authMode==='new')&&pass.length<8){out.textContent='Şifre en az 8 karakter olmalıdır.';return}
+ if(authMode==='in'&&!pass){out.textContent='Şifrenizi yazın.';return}
+ if(authMode==='up'){if(!$('#aname').value.trim()){out.textContent='Ad soyad gereklidir.';return}
+  if(!$('#aok').checked){out.textContent='Hesap oluşturmak için onay kutusunu işaretleyin.';return}}
+ $('#asend').disabled=true;
+ try{
+  if(authMode==='in'){const {error}=await sb.auth.signInWithPassword({email:mail,password:pass});if(error)throw error;$('#authdlg').close();toast('Giriş yapıldı.')}
+  else if(authMode==='up'){const {data,error}=await sb.auth.signUp({email:mail,password:pass,options:{data:{full_name:$('#aname').value.trim(),institution:$('#ainst').value.trim()},emailRedirectTo:here()}});
+   if(error)throw error;
+   if(data&&data.session){$('#authdlg').close();toast('Hesabınız oluşturuldu.')}
+   else{setMode('in');$('#amail').value=mail;$('#apass').value='';out.textContent='Doğrulama bağlantısı '+mail+' adresine gönderildi. Bağlantıyı açtıktan sonra giriş yapabilirsiniz.'}}
+  else if(authMode==='reset'){const {error}=await sb.auth.resetPasswordForEmail(mail,{redirectTo:here()});if(error)throw error;out.textContent='Bu adresle kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi.'}
+  else if(authMode==='new'){const {error}=await sb.auth.updateUser({password:pass});if(error)throw error;$('#apass').value='';$('#authdlg').close();toast('Yeni şifreniz kaydedildi.')}
+ }catch(e){out.textContent=authErr(e)}
+ $('#asend').disabled=false};
+
+/* değerlendirme geçmişi */
+let histRows=[];
+async function loadHist(){if(!sb||!session)return;const st=$('#histstate');st.textContent='Yükleniyor.';
+ const {data,error}=await sb.from('appraisals').select('id,study_name,word_count,category,quant_component,created_at,client_result').order('created_at',{ascending:false}).limit(200);
+ if(error){st.textContent='Değerlendirme kayıtları yüklenemedi.';return}
+ histRows=data||[];st.textContent=histRows.length+' kayıtlı değerlendirme.';
+ $('#histlist').innerHTML=histRows.length?'<div class="tw"><table class="stack"><thead><tr><th>Tarih</th><th>Çalışma</th><th>Kategori</th><th>Kelime</th><th></th></tr></thead><tbody>'+histRows.map(r=>'<tr><td>'+esc(new Date(r.created_at).toLocaleString('tr-TR'))+'</td><td>'+esc(r.study_name||'Adsız çalışma')+'</td><td>'+esc(code(r.category||'',r.quant_component||''))+'</td><td>'+esc(Number(r.word_count||0).toLocaleString('tr-TR'))+'</td><td>'+(r.client_result?'<button type="button" data-h="'+esc(r.id)+'">Listeye ekle</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Henüz kayıtlı bir değerlendirmeniz yok.</p>'}
+$('#histlist').onclick=e=>{const b=e.target.closest('button[data-h]');if(!b)return;const r=histRows.find(x=>x.id===b.dataset.h);if(!r||!r.client_result)return;
+ if(S.studies.some(x=>x.aid===r.id)){toast('Bu değerlendirme listede zaten var.');return}
+ const j=r.client_result;const st={id:uid(),aid:r.id,name:r.study_name||j.citation||'Adsız çalışma',file:'',text:'',status:'tamam',ai:j,cat:r.category||j.category||'',qc:r.quant_component||j.quant_component||'',r1:{},r2:{},cons:{},notes:{},added:new Date(r.created_at).toLocaleString('tr-TR'),renamed:true};
+ S.studies.push(st);S.sel=st.id;save();renderAll();toast('Değerlendirme listeye eklendi. Metin olmadan yeniden değerlendirme yapılamaz.')};
+$('#histload').onclick=()=>loadAccount();
+$('#buymore').onclick=()=>openPay(false);
+
+/* paket talebi */
 function svc(){return document.querySelector('input[name=svc]:checked')?.value||'p5'}
 const ed=()=>!!$('#redit').checked;
 function calc(){const t=PRICE[svc()]+(ed()?EDIT:0);$('#rtotal').textContent='Toplam: '+tl(t)+(ed()?' ('+tl(PRICE[svc()])+' paket + '+tl(EDIT)+' insan editör)':'')}
-function openPay(fromTrial){
- $('#paylead').textContent=fromTrial?'Ücretsiz deneme hakkınızı kullandınız. Daha fazla değerlendirme için aşağıdaki paketlerden birini seçip talep formunu doldurabilirsiniz.':'Hizmeti seçip talep formunu doldurabilirsiniz. Talebiniz MitrÆnlil ekibine iletilir.';
+function openPay(fromRun){
+ const trialDone=ent&&ent.package==='deneme';
+ $('#paylead').textContent=fromRun?(trialDone?'Ücretsiz deneme hakkınızı kullandınız. Daha fazla değerlendirme için aşağıdaki paketlerden birini seçip talep formunu doldurabilirsiniz.':'Paketinizdeki değerlendirme hakkı bu çalışma için yeterli değil. Yeni bir paket için talep formunu doldurabilirsiniz.'):'Paketi seçip talep formunu doldurabilirsiniz. Talebiniz MitrÆnlil ekibine iletilir.';
  $('#payform').hidden=false;$('#paydone').hidden=true;$('#rerr').textContent='';
- if(acctMail&&!$('#rmail').value)$('#rmail').value=acctMail;
+ if(session&&!$('#rmail').value)$('#rmail').value=session.user.email||'';
+ if(profile&&!$('#rname').value)$('#rname').value=profile.full_name||'';
+ if(profile&&!$('#rinst').value)$('#rinst').value=profile.institution||'';
  const sel=S.studies.find(x=>x.id===S.sel);if(sel&&!$('#rtitle').value)$('#rtitle').value=sel.name||'';
  calc();const d=$('#paydlg');if(!d.open)d.showModal();$('#rname').focus()}
-function reqText(r){return['Enki değerlendirme talebi','','Paket: '+SVC[r.service],'İnsan editör değerlendirmesi: '+(r.editor?'Evet':'Hayır'),'Toplam: '+tl(r.total),'Ad soyad: '+r.name,'E-posta: '+r.email,'Kurum: '+(r.inst||'-'),'Çalışma ya da öneri başlığı: '+r.title,'Not: '+(r.note||'-')].join('\n')}
+function reqText(r){return['Enki değerlendirme talebi','','Paket: '+SVC[r.package],'İnsan editör değerlendirmesi: '+(r.editor?'Evet':'Hayır'),'Toplam: '+tl(r.total),'Ad soyad: '+r.name,'E-posta: '+r.email,'Kurum: '+(r.inst||'-'),'Çalışma ya da öneri başlığı: '+r.title,'Not: '+(r.note||'-')].join('\n')}
 $('#reqform').oninput=calc;
 $('#payclose').onclick=()=>$('#paydlg').close();
 $('#reqform').onsubmit=async e=>{e.preventDefault();const er=$('#rerr');er.textContent='';
- const r={service:svc(),editor:ed(),name:$('#rname').value.trim(),email:$('#rmail').value.trim(),inst:$('#rinst').value.trim(),title:$('#rtitle').value.trim(),note:$('#rnote').value.trim().slice(0,2000),at:Date.now()};
- r.total=PRICE[r.service]+(r.editor?EDIT:0);
+ const r={package:svc(),editor:ed(),name:$('#rname').value.trim(),email:$('#rmail').value.trim(),inst:$('#rinst').value.trim(),title:$('#rtitle').value.trim(),note:$('#rnote').value.trim().slice(0,2000)};
+ r.total=PRICE[r.package]+(r.editor?EDIT:0);
  if(!r.name||!r.title){er.textContent='Ad soyad ve başlık gereklidir.';return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)){er.textContent='Geçerli bir e-posta adresi yazın.';return}
  if(!$('#rok').checked){er.textContent='Göndermek için onay kutusunu işaretleyin.';return}
+ if(!sb||!session){$('#paydlg').close();openAuth('in','Talep göndermek için giriş yapın.');return}
  $('#rsend').disabled=true;let saved=false;
- try{await within(idReady,15000);
-  if(db&&vid){const ref=db.doc('requests/'+vid);const snap=await within(ref.get(),10000);
-   if(snap){const items=snap.exists&&Array.isArray(snap.data()?.items)?[...snap.data().items]:[];items.push(r);await ref.set({items:items.slice(-50)});saved=true}}
- }catch(e){saved=false}
+ try{const {error}=await sb.from('requests').insert({package:r.package,editor:r.editor,name:r.name,email:r.email,inst:r.inst||null,title:r.title,note:r.note||null});saved=!error}catch(x){saved=false}
  $('#rsend').disabled=false;lastReq=r;
  $('#donehead').textContent=saved?'Talebiniz kaydedildi.':'Talebiniz bu sayfadan kaydedilemedi.';
  $('#donetext').textContent=saved?'MitrÆnlil ekibi talebinizi inceleyerek '+r.email+' adresine dönüş yapacaktır.':'Talebinizi aşağıdaki e-posta adresine göndererek iletebilirsiniz.';
- $('#mailbtn').href='mailto:'+MAIL+'?subject='+encodeURIComponent('Enki paket talebi: '+SVC[r.service])+'&body='+encodeURIComponent(reqText(r));
+ $('#mailbtn').href='mailto:'+MAIL+'?subject='+encodeURIComponent('Enki paket talebi: '+SVC[r.package])+'&body='+encodeURIComponent(reqText(r));
  $('#payform').hidden=true;$('#paydone').hidden=false;$('#mailbtn').focus()};
 $('#copyreq').onclick=async()=>{if(!lastReq)return;try{await navigator.clipboard.writeText('Alıcı: '+MAIL+'\n\n'+reqText(lastReq));toast('Talep metni kopyalandı.')}catch(e){toast('Kopyalanamadı. Metni elle seçebilirsiniz.')}};
 
-/* sahip paneli */
+/* yönetici paneli */
 let reqRows=[];
+const STTR={yeni:'Yeni',onaylandi:'Onaylandı',reddedildi:'Reddedildi'};
 async function loadReqs(){const st=$('#reqstate');st.textContent='Yükleniyor.';
- try{const [qs,ts]=await Promise.all([within(db.collection('requests').get(),10000),within(db.collection('trials').get(),10000)]);
-  if(!qs){st.textContent='Talepler yüklenemedi. Yenile ile yeniden deneyin.';return}
-  reqRows=[];for(const d of qs.docs){const it=d.data()?.items;if(Array.isArray(it))for(const r of it)reqRows.push(r)}
-  reqRows.sort((a,b)=>(b.at||0)-(a.at||0));
-  st.textContent=reqRows.length+' talep'+(ts?', '+ts.docs.length+' kullanılmış deneme hakkı':'')+'.';
-  $('#reqlist').innerHTML=reqRows.length?'<div class="tw"><table class="stack"><thead><tr><th>Tarih</th><th>Ad soyad</th><th>E-posta</th><th>Kurum</th><th>Başlık</th><th>Paket</th><th>İnsan editör</th><th>Tutar</th><th>Not</th></tr></thead><tbody>'+reqRows.map(r=>'<tr><td>'+esc(new Date(r.at||0).toLocaleString('tr-TR'))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.inst)+'</td><td>'+esc(r.title)+'</td><td>'+esc(SVC[r.service]||r.service)+'</td><td>'+esc(r.editor?'Evet':(r.count?r.count+' çalışma':'Hayır'))+'</td><td>'+esc(tl(+r.total||0))+'</td><td>'+esc(r.note)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Henüz talep yok.</p>'
- }catch(e){st.textContent='Talepler yüklenemedi.'}}
+ const {data,error}=await sb.from('requests').select('*').order('created_at',{ascending:false}).limit(500);
+ if(error){st.textContent='Talepler yüklenemedi.';return}
+ reqRows=data||[];st.textContent=reqRows.length+' talep, '+reqRows.filter(r=>r.status==='yeni').length+' yeni.';
+ $('#reqlist').innerHTML=reqRows.length?'<div class="tw"><table class="stack"><thead><tr><th>Tarih</th><th>Ad soyad</th><th>E-posta</th><th>Kurum</th><th>Başlık</th><th>Paket</th><th>İnsan editör</th><th>Tutar</th><th>Not</th><th>Durum</th></tr></thead><tbody>'+reqRows.map(r=>'<tr><td>'+esc(new Date(r.created_at).toLocaleString('tr-TR'))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.inst||'')+'</td><td>'+esc(r.title)+'</td><td>'+esc(SVC[r.package]||r.package)+'</td><td>'+(r.editor?'Evet':'Hayır')+'</td><td>'+esc(tl(r.total))+'</td><td>'+esc(r.note||'')+'</td><td><span class="st '+esc(r.status)+'">'+esc(STTR[r.status]||r.status)+'</span>'+(r.status==='yeni'?' <button type="button" data-g="'+esc(r.id)+'">Paketi tanımla</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Henüz talep yok.</p>'}
+$('#reqlist').onclick=async e=>{const b=e.target.closest('button[data-g]');if(!b)return;const r=reqRows.find(x=>x.id===b.dataset.g);if(!r)return;
+ if(!confirm(r.name+' ('+r.email+') için '+SVC[r.package]+(r.editor?' ve insan editör':'')+' paketi tanımlansın mı? Bu işlem ödeme alındıktan sonra yapılmalıdır.'))return;
+ b.disabled=true;const {data,error}=await sb.rpc('grant_request',{p_request:r.id});
+ toast(error?('Paket tanımlanamadı. '+error.message):String(data||'Paket tanımlandı.'));loadReqs()};
 $('#reqload').onclick=loadReqs;
 $('#reqcsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=[['tarih','ad_soyad','eposta','kurum','baslik','paket','insan_editor','tutar_tl','not'],...reqRows.map(r=>[new Date(r.at||0).toISOString(),r.name,r.email,r.inst,r.title,SVC[r.service]||r.service,r.editor?'evet':'hayir',r.total,r.note])];
+ const rows=[['tarih','ad_soyad','eposta','kurum','baslik','paket','insan_editor','tutar_tl','not','durum'],...reqRows.map(r=>[r.created_at,r.name,r.email,r.inst,r.title,SVC[r.package]||r.package,r.editor?'evet':'hayir',r.total,r.note,r.status])];
  save2('enki_talepler.csv','﻿'+rows.map(x=>x.map(q).join(';')).join('\r\n'),'text/csv')};
-(async()=>{await within(idReady,60000);
- if(owner&&db){$('#talepler').hidden=false;loadReqs()}
- try{trial=await trialInfo()}catch(e){trial=null}renderTrial()})();
+
+/* başlangıç */
 load();renderAll();
-(async()=>{try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}
- $('#aistate').textContent=sample?'Yapay zekâ önerileri kullanılabilir. İlk kullanımda izin istenir.':'Bu görünümde yapay zekâ önerisi kullanılamıyor. Yanıtları elle girebilirsiniz.';
- $('#runall').disabled=!sample;renderList()})();
-(async()=>{try{downloads=window.claude?await window.claude.use('downloads'):null}catch(e){downloads=null}
- if(!downloads){$('#dlcsv').style.display='none';$('#dlhtml').style.display='none'}})();
+$('#runall').disabled=!sb;
+if(!sb){$('#aistate').textContent='Sunucu bağlantısı yapılandırılmamış (config.js). Yanıtları elle girebilirsiniz.';renderAcct()}
+else{
+ sb.auth.onAuthStateChange((ev,s)=>{session=s;
+  if(ev==='PASSWORD_RECOVERY')later(()=>openAuth('new'));
+  later(loadAccount)});
+ sb.auth.getSession().then(({data})=>{session=data.session;loadAccount()});
+}
 }
 </script>
 </body>
