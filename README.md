@@ -1,8 +1,43 @@
-# Enki | Karma Yöntem Değerlendirme Editörü
+# SSAT 2026 · Scientific Study Appraisal Tool
 
-Enki, araştırmaların ve araştırma önerilerinin bilimsel ve yöntemsel değerlendirmesini Mixed Methods Appraisal Tool (MMAT) sürüm 2018 ölçütlerine göre ölçüt düzeyinde yapan bir web arayüzüdür. Enki bir MitrÆnlil ürünüdür.
+[Uygulamayı aç](https://firat707.github.io/Enki/) · [Teknik white paper](SSAT-2026.pdf) · [MMAT ve hesap](https://firat707.github.io/Enki/mmat.html)
 
-## Özellikler
+**Prof. Dr. Mehmet Fırat**, Mitranlil AI kurucusu · [ORCID](https://orcid.org/0000-0001-8707-5918) · mfirat@anadolu.edu.tr
+
+SSAT her bilimsel iddiayı kaynak metin, araştırma deseni ve gerekçeli değerlendirmeyle birlikte inceler. Bir çalışmanın farklı iddiaları farklı düzeyde desteklenebilir. Tek bir kalite puanı hesaplanmaz.
+
+## İlk inceleme
+
+1. **Öğrenci memnuniyeti** örneğini seçin veya metin katmanı olan PDF, DOCX ya da TXT dosyası açın. Metni doğrudan da yapıştırabilirsiniz.
+2. Deseni ve sonuç cümlesini kontrol edin. **Çalışma alanını aç** düğmesine basın.
+3. Geri bildirimde paydanın hangi öğrenci grubunu kapsadığını inceleyin. Kaynaktan ilgili cümleyi seçip ölçüte bağlayın.
+4. **Raporu aç** ile taslağı okuyun. Yazdırma ekranından PDF kaydedebilir, madde tablosunu CSV veya inceleme verilerini JSON olarak alabilirsiniz.
+
+## Kapsam ve sınırlar
+
+- 9 modülde 54 madde bulunur. Desen ve yapay zekâ kullanımına göre ilgili alt küme açılır. Türkçe ve İngilizce metinlerde yerel dil kalıpları olası iddiaları ve kontrol gerektiren ifadeleri işaretler. Taranmış görseller için OCR yoktur.
+- Araştırmacı yöntem ve raporlama hakkındaki kararları ayrı kaydeder. İki değerlendirici aynı tarayıcıda sırayla çalışır. İlk yanıtlar kilitlendikten sonra uyum, Cohen κ ve uzlaşı ekranı açılır. Bu ayrım ayrı hesaplarla erişim denetimi sağlamaz.
+- Kural seti 0.1 için ampirik geçerlik ve güvenirlik bulgusu yoktur. Otomatik kontroller bağlamı kaçırabilir. Her kararı kaynak metne göre doğrulayın.
+- Yerel SSAT için hesap ve API anahtarı gerekmez. Kalıcı kayıt seçilirse metin ve yanıtlar bu tarayıcının IndexedDB alanında saklanır. Dışa aktarımlar çalışma içeriği barındırabilir.
+- İsteğe bağlı MMAT bulut okuması kullanıcı onayı ve hesap hakkı gerektirir. Ayrı bir sonuç üretir. SSAT kararlarını değiştirmez.
+
+## Geliştirme
+
+Kök dizinde `python3 -m http.server 8080` çalıştırın ve http://localhost:8080/ adresini açın. Derleme gerekmez. Motor testleri için Node.js 22 veya üzeriyle `node --test engine.test.mjs` çalıştırın.
+
+| Dosya | İşlev |
+|---|---|
+| `index.html`, `style.css`, `app.js` | Belge okuma, inceleme, sürümler, yerel kayıt ve raporlar |
+| `bank.js` | Ölçütler, boyutlar ve kanıt örnekleri |
+| `engine.js` | Desen seçimi, metin taraması, tutarlılık ve uyum |
+| `cloud.js` | İzinli MMAT isteği ve alıntı eşleştirme |
+| `assets/` | Yerel PDF.js, fflate, Supabase istemcisi, IBM Plex yazı tipleri ve lisanslar |
+
+## MMAT 2018 ve hesap hizmetleri
+
+Aşağıdaki kurulum ve paket bilgileri yalnızca hesaplı MMAT hizmeti içindir. Mevcut kurulumda veritabanı değişikliği gerekmez.
+
+### Özellikler
 
 - PDF yükleme ya da metin yapıştırma ile çalışma ekleme. PDF metni tarayıcı içinde pdf.js ile çıkarılır.
 - Yapay zekâ destekli kategori önerisi, S1 ve S2 tarama soruları ve her ölçüt için Yes, No ya da Can't tell önerisi. Her öneri bir gerekçe ve metinde doğrulanan bir alıntı ile verilir.
@@ -14,17 +49,17 @@ Enki, araştırmaların ve araştırma önerilerinin bilimsel ve yöntemsel değ
 - Kullanıcının yapay zekâ değerlendirmeleri hesabına kaydedilir ve "Hesabım" bölümünden yeniden listeye eklenebilir.
 - Yönetici hesabı gelen talepleri görür, ödeme alındıktan sonra "Paketi tanımla" ile hakları tek tıkla tanımlar ve talepleri CSV olarak indirir.
 
-## Dosyalar
+### Dosyalar
 
 | Yol | İçerik |
 |---|---|
-| `index.html` | Web sürümü (GitHub Pages). Supabase ile çalışır. |
+| `mmat.html` | Web sürümü (GitHub Pages). Supabase ile çalışır. |
 | `config.js` | Supabase proje adresi ve genel (anon) anahtar. |
 | `supabase/migrations/0001_enki.sql` | Veritabanı şeması, güvenlik kuralları (RLS), paket hakkı işlevleri. |
 | `supabase/functions/appraise/index.ts` | Yapay zekâ değerlendirmesini sunucuda yapan Edge Function. |
 | `claude-artifact/` | Aynı aracın claude.ai artifact ortamında çalışan önceki sürümü. |
 
-## Paket kuralları
+### Paket kuralları
 
 - Deneme: 1 değerlendirme, kelime sınırı yok.
 - 5 ve 10 değerlendirmelik paketlerde değerlendirme sayısı ve kelime sayısı birlikte izlenir. Bir değerlendirme için en az bir değerlendirme hakkı ve çalışmanın kelime sayısı kadar kelime hakkı gerekir. Hangisi önce biterse paket o anda biter.
@@ -32,7 +67,7 @@ Enki, araştırmaların ve araştırma önerilerinin bilimsel ve yöntemsel değ
 - Hak, yapay zekâ çağrısından önce ayrılır. Çağrı başarısız olursa hak iade edilir.
 - Paket fiyatı sunucuda hesaplanır; tarayıcıdan gönderilen tutar dikkate alınmaz.
 
-## Kurulum
+### Kurulum
 
 Aşağıdaki adımlar hesap açma ve ücretli hizmet kullanımı içerdiği için kurum adına yapılmalıdır.
 
@@ -60,17 +95,17 @@ Aşağıdaki adımlar hesap açma ve ücretli hizmet kullanımı içerdiği içi
 
 Anthropic API anahtarı yalnızca Supabase gizli değişkeni olarak tutulur. Depoya, `config.js` dosyasına ya da sayfaya yazılmaz.
 
-### Bilinen sınırlar
+#### Bilinen sınırlar
 
 - Supabase ücretsiz planında bir Edge Function çağrısı yaklaşık 150 saniye ile sınırlıdır. Uzun makalelerde süre aşılırsa `ENKI_EFFORT=low` ayarı denenebilir ya da ücretli plana geçilebilir.
 - Supabase'in yerleşik e-posta gönderimi saatlik düşük bir sınıra sahiptir. Gerçek kullanımda Authentication > SMTP Settings bölümünden kurumun e-posta sunucusu tanımlanmalıdır.
 - KVKK aydınlatma ve onay metinleri taslaktır; kurumun hukuki metniyle karşılaştırılmalıdır.
 
-## Veri
+### Veri
 
-Hesap bilgileri, paket hakları, talepler ve değerlendirme sonuçları MitrÆnlil'in Supabase veritabanında tutulur. Makale metni değerlendirme için yapay zekâ hizmetine gönderilir, veritabanına kaydedilmez.
+Hesap bilgileri, paket hakları, talepler ve değerlendirme sonuçları Mitranlil AI'in Supabase veritabanında tutulur. Makale metni değerlendirme için yapay zekâ hizmetine gönderilir, veritabanına kaydedilmez.
 
-## Bilimsel temel
+### Bilimsel temel
 
 Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement, 20*(1), 37–46. https://doi.org/10.1177/001316446002000104
 
@@ -82,6 +117,6 @@ Hong, Q. N., Pluye, P., Fàbregues, S., Bartlett, G., Boardman, F., Cargo, M., D
 
 Landis, J. R., & Koch, G. G. (1977). The measurement of observer agreement for categorical data. *Biometrics, 33*(1), 159–174. https://doi.org/10.2307/2529310
 
-## Lisans ve iletişim
+### Lisans ve iletişim
 
 © 2026 Mitranlil Yapay Zekâ Entegrasyon Çözümleri A.Ş. Tüm hakları saklıdır. Bilgi: https://mitranlil.tr/

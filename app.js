@@ -1,0 +1,1298 @@
+import { modules, items, dimensions } from "./bank.js";
+import {
+  scan,
+  answers,
+  routes,
+  verdicts,
+  norm,
+  detect,
+  extract,
+  splitPages,
+  tips,
+  active,
+  findFor,
+  samples,
+  agreement,
+  valid,
+} from "./engine.js";
+const $ = (q) => document.querySelector(q),
+  view = $("#view"),
+  dlg = $("#dialog");
+const esc = (t) =>
+  String(t ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const btn = (cmd, t, cls = "outline", attrs = "") =>
+  `<button type="button" data-do="${esc(cmd)}" class="${cls}" ${attrs}>${esc(t)}</button>`;
+const opts = (o, v) =>
+  Object.entries(o)
+    .map(
+      ([k, t]) =>
+        `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(t)}</option>`,
+    )
+    .join("");
+const sel = (id, list, v) => `<select id="${id}">${opts(list, v)}</select>`;
+const asMap = (xs) => Object.fromEntries(xs.map((x) => [x, x]));
+const meta = (t) => `<span class="tag">${esc(t)}</span>`;
+const call = (t, w = false) =>
+  `<div class="call ${w ? "warning" : ""}">${esc(t)}</div>`;
+const small = (t) => `<div class="hint">${esc(t)}</div>`;
+const title = (t, a = "") =>
+  `<div class="row between"><h2>${esc(t)}</h2>${a}</div>`;
+const dialog = (t, html) => {
+  dlg.innerHTML =
+    title(t, btn("close", "×", "close", 'aria-label="Kapat"')) + html;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+};
+let timer;
+function toast(t) {
+  const el = $("#toast");
+  el.textContent = t;
+  el.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => (el.hidden = true), 4500);
+}
+function error(e) {
+  console.error(e);
+  const msg = e.message || "İşlem tamamlanamadı.";
+  if (dlg.open) {
+    dlg.querySelector(".error")?.remove();
+    dlg.insertAdjacentHTML(
+      "beforeend",
+      '<p class="error danger pt">' + esc(msg) + "</p>",
+    );
+  } else toast(msg);
+}
+const uuid = () => crypto.randomUUID();
+let db,
+  list = [],
+  doc,
+  parts = [],
+  candidate,
+  selected = 0,
+  tab = "feedback",
+  group = "K",
+  actor = "r1",
+  pageMode = "home",
+  revision = false,
+  focusRow,
+  loading = false,
+  provider,
+  autosave = Promise.resolve();
+const roles = {
+  r1: "Değerlendirici 1",
+  r2: "Değerlendirici 2",
+  cons: "Uzlaşı",
+};
+const claim = () => doc.claims[selected],
+  review = () => claim()[actor],
+  rows = () => active(claim().path, claim().ai);
+const newReview = () => ({
+  rows: {},
+  decision: "",
+  reason: "",
+  narrow: "",
+  needed: "",
+  locked: false,
+});
+const makeClaim = (t, p, i, path, ai) => ({
+  uid: uuid(),
+  t,
+  p,
+  i,
+  path,
+  ai,
+  r1: newReview(),
+  r2: newReview(),
+  cons: newReview(),
+  evidence: [],
+});
+const locationOf = (p, i) =>
+  doc.type === "PDF" || doc.sample
+    ? "s. " + (p + 1) + " · satır " + (i + 1)
+    : "Bölüm " + (p + 1) + " · satır " + (i + 1);
+const key = (x) => x.p + "-" + x.i;
+const lookup = (k) => parts.find((x) => key(x) === k);
+const place = (k) => {
+  let a = lookup(k);
+  return a ? locationOf(a.p, a.i) : "Kaynak yok";
+};
+const date = (x) =>
+  new Date(x).toLocaleString("tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const dbReady = new Promise((resolve) => {
+  try {
+    let r = indexedDB.open("ssat-local-2026", 1);
+    r.onupgradeneeded = () =>
+      r.result.createObjectStore("studies", { keyPath: "id" });
+    r.onsuccess = () => {
+      db = r.result;
+      resolve(true);
+    };
+    r.onerror = () => resolve(false);
+  } catch {
+    resolve(false);
+  }
+});
+async function persist(action, value) {
+  if (!(await dbReady))
+    throw Error("Yerel depolama kapalı. Dışa aktararak kaydedin.");
+  return new Promise((ok, no) => {
+    let tx = db.transaction(
+        "studies",
+        action === "getAll" ? "readonly" : "readwrite",
+      ),
+      store = tx.objectStore("studies"),
+      r = value === undefined ? store[action]() : store[action](value);
+    tx.oncomplete = () => ok(r.result);
+    tx.onabort = () => no(Error("Kaydedilemedi. Yerel alanı denetleyin."));
+  });
+}
+function save() {
+  if (!doc) return;
+  doc.updated = Date.now();
+  $("#count").textContent = list.length;
+  if (doc.saved) {
+    let live = doc,
+      snapshot = structuredClone(doc);
+    autosave = autosave
+      .then(() => persist("put", snapshot))
+      .catch((e) => {
+        live.saved = false;
+        error(e);
+      });
+  }
+}
+function resetUI() {
+  selected = 0;
+  tab = "feedback";
+  group = "K";
+  actor = "r1";
+  focusRow = null;
+  parts = splitPages(doc.pages);
+}
+function openDoc(d) {
+  doc = d;
+  resetUI();
+  workspace();
+  scrollTo(0, 0);
+}
+function download(name, txt, mime) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: mime }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function figure() {
+  const point = (u, v) => [
+    42 + u * 323 + v * 112,
+    109 -
+      u * 9 +
+      v * 36 -
+      88 * Math.exp(-((u - 0.64) ** 2 * 22 + (v - 0.38) ** 2 * 6)) -
+      45 * Math.exp(-((u - 0.15) ** 2 * 47 + (v - 0.68) ** 2 * 13)) +
+      10 * Math.sin(6 * u + 3 * v),
+  ];
+  const seq = (n, fn) =>
+    Array.from({ length: n + 1 }, (_, i) => fn(i / n)).join(" ");
+  const path = (a) =>
+    `<path d="M${seq(60, (b) =>
+      point(a, b)
+        .map((n) => n.toFixed(1))
+        .join(","),
+    )}"/>`;
+  return `<svg class="art" viewBox="0 0 500 177" fill="none" stroke="currentColor" aria-hidden="true"><g stroke-width=".7" stroke="#1d634e">${seq(43, path)}${seq(
+    19,
+    (a) =>
+      '<path d="M' +
+      seq(75, (b) =>
+        point(b, a)
+          .map((n) => n.toFixed(1))
+          .join(","),
+      ) +
+      '"/>',
+  )}</g><path d="M18 128H485 M18 159H485 M70 12V159 M300 12V159 M435 12V159" stroke-dasharray="2 4" stroke-width=".6" opacity=".5"/>${[
+    [0.15, 0.6],
+    [0.64, 0.38],
+    [0.88, 0.75],
+  ]
+    .map(([a, b]) => {
+      let [x, y] = point(a, b);
+      return `<path d="M${x} ${y}V159" stroke-dasharray="2 2" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff"/><circle cx="${x}" cy="${y}" r="2" fill="currentColor"/>`;
+    })
+    .join("")}</svg>`;
+}
+const glyph = (i) =>
+  `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.4">${['<path d="M5 35V21h6v14zm12 0V5h6v30zm12 0V14h6v21z"/>', '<circle cx="15" cy="18" r="12"/><circle cx="25" cy="22" r="12"/><path d="m14 22 7-12m-5 16 9-15m-6 18 7-12"/>', '<path d="M3 6h34v22H19l-9 7v-7H3zM10 14h20M10 20h14"/>'][i]}</svg>`;
+function home(rev = false) {
+  pageMode = "home";
+  revision = rev;
+  candidate = null;
+  view.innerHTML = `<section class="hero"><div><div class="eyebrow">Scientific Study Appraisal Tool</div><h1>${rev ? "Yeni sürümü<br><em>karşılaştırın.</em>" : "Araştırmanızı<br><em>kanıtlarıyla</em><br>değerlendirin."}</h1><p class="lead">${rev ? "Önceki sürüm korunur. Yeni metindeki iddialar ve kanıtlar yeniden incelenir." : "Makalenizdeki iddiaları bulun, dayandıkları kanıtları inceleyin ve yöntemsel geri bildirim alın."}</p>${figure()}</div>
+ <div class="panel import"><h2>${rev ? "Yeni sürüm" : "Çalışma ekleyin"}</h2><div class="tabs"><button class="on" data-do="filemode">Dosya yükle</button><button data-do="textmode">Metin yapıştır</button></div>
+ <div id="drop" class="drop" role="button" tabindex="0"><svg viewBox="0 0 40 40" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M19 26V5m-8 8 8-8 8 8M5 22v10q0 3 3 3h23q3 0 3-3V22"/></svg><b id="filename">Dosyanızı buraya bırakın</b><span>Bilgisayardan seçin</span><small>PDF, DOCX veya TXT · En fazla 20 MB</small></div>
+ <input id="file" type="file" accept=".pdf,.docx,.txt" hidden><textarea hidden id="paste" rows="7" placeholder="Başlık, yöntem, bulgular ve sonuç bölümlerini buraya yapıştırın…" aria-label="Araştırma metni"></textarea>
+ <button id="begin" class="solid full" data-do="begin">İncelemeyi başlat <span>→</span></button><div role="status" class="hint center" id="state">Yerel inceleme ücretsizdir. Metniniz cihazınızda kalır.</div>${rev ? btn("back", "Vazgeç", "full pt") : ""}</div></section>
+ ${rev ? "" : `<section class="examples"><div class="row between"><h2>Örnek bir çalışmayla deneyin</h2><span class="hint">Kurgusal veriler · Hesap gerekmez</span></div><div class="grid3">${samples.map(([a, b], i) => `<button class="example" data-do="sample:${i}">${glyph(i)}<span><small>${b}</small><b>${a}</b></span><i>→</i></button>`).join("")}</div></section>`}`;
+  const drop = $("#drop");
+  drop.onclick = () => $("#file").click();
+  drop.onkeydown = (e) => {
+    if (["Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      drop.click();
+    }
+  };
+  drop.ondragover = (e) => {
+    e.preventDefault();
+    drop.classList.add("drag");
+  };
+  drop.ondragleave = () => drop.classList.remove("drag");
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    drop.classList.remove("drag");
+    choose(e.dataTransfer.files[0]);
+  };
+  $("#file").onchange = (e) => choose(e.target.files[0]);
+  scrollTo(0, 0);
+}
+function choose(f) {
+  if (!f) return;
+  candidate = f;
+  $("#filename").textContent = f.name;
+  $("#state").textContent = "Dosya seçildi. İncelemeyi başlatabilirsiniz.";
+}
+async function loadJS(src) {
+  return new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => no(Error("Bileşen yüklenemedi."));
+    document.head.appendChild(s);
+  });
+}
+async function readFile(f, progress) {
+  if (!f) throw Error("Önce dosya seçin veya metin yapıştırın.");
+  if (f.size > 20 * 1024 * 1024) throw Error("Dosya sınırı 20 MB.");
+  if (/\.txt$/i.test(f.name)) return [await f.text()];
+  if (/\.docx$/i.test(f.name)) {
+    if (!window.fflate) await loadJS("assets/fflate.js");
+    let tooBig = false;
+    const xml = fflate.unzipSync(new Uint8Array(await f.arrayBuffer()), {
+      filter: (q) => {
+        if (q.name !== "word/document.xml") return false;
+        if (q.originalSize > 18e6) {
+          tooBig = true;
+          return false;
+        }
+        return true;
+      },
+    })["word/document.xml"];
+    if (!xml || tooBig) throw Error("DOCX ana metni okunamadı veya çok büyük.");
+    const dom = new DOMParser().parseFromString(
+      new TextDecoder().decode(xml),
+      "application/xml",
+    );
+    if (dom.querySelector("parsererror"))
+      throw Error("DOCX belgesi açılamadı.");
+    return [
+      Array.from(dom.getElementsByTagNameNS("*", "p"), (p) =>
+        Array.from(
+          p.getElementsByTagNameNS("*", "t"),
+          (x) => x.textContent,
+        ).join(""),
+      ).join("\n"),
+    ];
+  }
+  if (!/\.pdf$/i.test(f.name)) throw Error("PDF, DOCX veya TXT seçin.");
+  const pdf = await import("./assets/pdf.min.mjs");
+  pdf.GlobalWorkerOptions.workerSrc = new URL(
+    "./assets/pdf.worker.min.mjs",
+    import.meta.url,
+  ).href;
+  let task = pdf.getDocument({
+      data: new Uint8Array(await f.arrayBuffer()),
+      isEvalSupported: false,
+      useSystemFonts: true,
+    }),
+    pages = [];
+  try {
+    let file = await task.promise;
+    if (file.numPages > 400)
+      throw Error("En fazla 400 sayfalık bir dosya seçin.");
+    for (let i = 1; i <= file.numPages; i++) {
+      progress("Sayfa okunuyor · " + i + " / " + file.numPages);
+      try {
+        let page = await file.getPage(i),
+          content = await page.getTextContent();
+        let out = "";
+        for (const item of content.items)
+          if (item.str !== undefined)
+            out += item.str + (item.hasEOL ? "\n" : " ");
+        pages.push(out.trim());
+        page.cleanup();
+      } catch {
+        pages.push("");
+      }
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
+}
+let draft;
+function setup(name, pages, type, sample = 0) {
+  let text = pages.join("\n");
+  if (text.trim().length < 60)
+    throw Error(
+      "Okunabilir metin yetersiz. Taranmış dosyayı metne dönüştürün veya en az 60 karakter yapıştırın.",
+    );
+  if (text.length > 1200000)
+    throw Error(
+      "Yerel sınır 1.200.000 karakter. Belgeyi bölümler hâlinde ekleyin.",
+    );
+  let info = detect(text),
+    ps = splitPages(pages),
+    claims = extract(ps);
+  if (!claims.length) {
+    let x = ps.find((x) => x.t.length > 15) || ps[0];
+    claims = [{ ...x }];
+    info.uncertain = true;
+  }
+  if (sample === 2)
+    claims.sort(
+      (a, b) => Number(b.t.includes("kalıcı")) - Number(a.t.includes("kalıcı")),
+    );
+  let sparse = pages.filter((x) => x.trim().length < 40).length;
+  draft = { name, pages, type, sample, claims };
+  pageMode = "setup";
+  view.innerHTML = `<section class="narrow stack">${btn("cancel", "← Geri", "crumb", 'style="justify-self:start"')}<div>${meta("01 / Kapsam")}<h1>İncelemeyi yapılandırın</h1><div class="muted">${type} · ${type === "PDF" || sample ? pages.length + " sayfa · " : ""}${text.length.toLocaleString("tr-TR")} karakter · ${claims.length} aday metin</div></div>
+ ${sparse ? call(sparse + " sayfada az veya hiç metin yok. Bu sayfalar için belgeyi kontrol edin. OCR yapılmadı.", true) : ""}
+ ${type === "DOCX" ? call("DOCX ana metni okunur. Sayfa düzeni, dipnot ve görseller dahil değildir.") : ""}
+ <div class="panel stack"><label>Çalışma adı<input id="name" maxlength="220" value="${esc(name)}"></label><div class="grid2"><label>Araştırma deseni${sel("path", routes, info.path)}</label><label>Belge türü${sel("kind", { study: "Birincil araştırma", plan: "Araştırma önerisi", other: "Derleme veya özel yöntem" }, "study")}</label></div>
+ ${small("Yerel desen eşleştirmesi · " + (info.signal || "Belirleyici terim bulunamadı.") + (info.uncertain ? " Seçimi özellikle kontrol edin." : " Yönteme göre düzeltebilirsiniz."))}
+ <label><input id="ai" type="checkbox" ${info.hint ? "checked" : ""}>Araştırmada kullanılan yapay zekâ bulguları etkiliyor (+6 madde)</label>
+ <label><input type="checkbox" id="dual">İki değerlendiriciyle çalış ve ilk kararlar kilitlenene kadar otomatik yorumları gizle</label>
+ <label><input type="checkbox" id="keep">Bu tarayıcıda makale metnini ve değerlendirmeyi sakla</label></div>
+ <div class="panel stack"><div><h2>Hangi iddiaları inceleyeceksiniz?</h2>${small("Türkçe ve İngilizce dil kalıplarıyla bulunan adayları kontrol edin. Kaynak içinden daha sonra da ekleyebilirsiniz.")}</div>
+ ${claims.map((x, i) => `<label class="tint"><input type="checkbox" name="claim" value="${i}" ${i === 0 ? "checked" : ""}>${esc(x.t.slice(0, 750))}${x.t.length > 750 ? "…" : ""}</label>`).join("")}
+ <label>Ek iddia veya araştırma sorusu<textarea id="manual" rows="2" placeholder="İsteğe bağlı"></textarea></label></div>
+ ${btn("start", "Çalışma alanını aç →", "solid")}</section>`;
+  scrollTo(0, 0);
+}
+function start() {
+  if ($("#kind").value === "other")
+    throw Error(
+      "Bu sürüm birincil araştırmaları ve araştırma planlarını kapsar. Derleme veya özel desen için kılavuza bakın.",
+    );
+  let chosen = Array.from(
+    document.querySelectorAll("[name=claim]:checked"),
+    (n) => draft.claims[n.value],
+  );
+  if ($("#manual").value.trim())
+    chosen.push({ t: $("#manual").value.trim(), p: -1, i: -1 });
+  if (!chosen.length) throw Error("En az bir iddia seçin veya yazın.");
+  const path = $("#path").value,
+    ai = $("#ai").checked;
+  const d = {
+    ...draft,
+    name: $("#name").value.trim() || draft.name,
+    id: uuid(),
+    version: revision ? doc.version + 1 : 1,
+    parent: revision ? doc.id : null,
+    kind: $("#kind").value,
+    dual: $("#dual").checked,
+    saved: $("#keep").checked,
+    updated: Date.now(),
+    claims: chosen.map((x) => makeClaim(x.t, x.p, x.i, path, ai)),
+  };
+  list.unshift(d);
+  draft = null;
+  openDoc(d);
+  save();
+}
+function library() {
+  dialog(
+    "Çalışmalarım",
+    `<div class="stack">${small("Kayıtlar bu tarayıcıya aittir. Geçici çalışmalar sayfa kapatıldığında veya yenilendiğinde silinir.")}
+ ${
+   [...list]
+     .sort((a, b) => b.updated - a.updated)
+     .map(
+       (d) =>
+         `<div class="linebox"><b>${esc(d.name)}</b>${small("v" + d.version + " · " + date(d.updated) + " · " + (d.saved ? "Bu cihazda" : "Geçici"))}<div class="row pt">${btn("open:" + d.id, "Aç", "dark smallbtn")}${btn("keep:" + d.id, d.saved ? "Kalıcı kaydı kaldır" : "Cihaza kaydet", "outline smallbtn")}${btn("delete:" + d.id, "Sil", "danger smallbtn")}</div></div>`,
+     )
+     .join("") || call("Henüz çalışma eklemediniz.")
+ }${btn("home", "Yeni inceleme", "solid")}</div>`,
+  );
+}
+function guide() {
+  dialog(
+    "SSAT 2026 kılavuzu",
+    `<div class="stack">
+ ${call("54 madde · 9 modül · 12 boyut. SSAT bir editöryal karar destek aracıdır. Geçerliği ve değerlendiriciler arası güvenirliği ampirik olarak sınanmadı.")}
+ <p>Metni ekleyin ve deseni doğrulayın. Her iddia için kanıtı kaynak metinden seçin. “Ölçütler” bölümünde yanıtı, raporlamayı ve gerekçeyi kaydedin. “Karar” bölümünde savunulabilir ifadeyi yazın. Tamamlanmamış kayıtlar raporda taslak kalır.</p>
+ <div>${Object.entries(answers)
+   .map(([k, v]) => `<b>${k}</b> ${v}`)
+   .join(" · ")}</div>
+ ${small("Y ve N doğrudan, PY ve PN dolaylı kanıta dayanır. NI için hangi bilginin eksik olduğunu, NA için neden uygulanamadığını yazın. Bilgi eksikliğini yöntem hatası saymayın.")}
+ <div>${Object.entries(modules)
+   .map(
+     ([k, [t, lead, source]]) =>
+       `<details><summary>${k} · ${esc(t)}</summary><p>${esc(lead)}</p>${items
+         .filter((r) => r[0][0] === k)
+         .map(([i, d, q]) => `<p class="muted"><b>${i}</b> ${esc(q)}</p>`)
+         .join("")}${small(source.split("•")[0])}</details>`,
+   )
+   .join("")}</div>
+ <p>Birincil araştırma dışındaki yayınlarda uzmanlık araçlarını kullanın. SSAT toplam not, etik uygunluk veya yayın kabul kararı üretmez.</p>
+ <div>Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu<br><a href="mailto:mfirat@anadolu.edu.tr">mfirat@anadolu.edu.tr</a><br><a href="https://orcid.org/0000-0001-8707-5918" target="_blank" rel="noopener">ORCID 0000-0001-8707-5918</a></div><a href="SSAT-2026.pdf" target="_blank" rel="noopener">Teknik white paper →</a></div>`,
+  );
+}
+function privacy() {
+  dialog(
+    "Veri ve gizlilik",
+    `<div class="stack"><p><b>Yerel inceleme.</b> PDF, TXT ve DOCX dosyaları bu sayfada tarayıcınızda işlenir. Dosya çözümleyicileri ve yazı tipleri aynı siteden yüklenir. Metin yerel analizde sunucuya gönderilmez.</p>
+ <p><b>Kayıt.</b> Varsayılan çalışma bellektedir. Kaydetmeyi seçerseniz metin, varsa alıntılar, yorumlar ve sürümler bu tarayıcıdaki IndexedDB’de tutulur. Bulut hesabı değiştirmek bunları gizlemez. Ortak cihazda kaydetmeyin. “Çalışmalarım” bölümünden her sürümü ayrı silin.</p>
+ <p><b>Bulut analizi.</b> Hesabınız ve onayınızla seçilen çalışma metni Supabase üzerinden Anthropic hizmetine gönderilir. Analiz sonucu ve alıntılar hesap geçmişinde saklanabilir. Yerel silme, bulut kayıtlarını ve indirilmiş raporları kaldırmaz. Kimlikleri ayıklayın ve yalnızca paylaşma yetkiniz olan içerikleri gönderin.</p>
+ <p><b>İki değerlendirici.</b> Bu özellik aynı cihazda sıralı çalışır. Görsel gizleme hesap veya kimlik doğrulaması değildir. Paylaşılan cihazdaki kişiler kaydedilen verilere erişebilir.</p><a href="assets/NOTICE.txt" target="_blank" rel="noopener">Yazılım lisansları →</a></div>`,
+  );
+}
+const both = () => claim().r1.locked && claim().r2.locked;
+const blind = () => doc.dual && !both();
+const status = (r) =>
+  r.locked ? "Kilitli" : r.decision ? "Taslak" : "İncelemede";
+const tabNames = {
+  feedback: "Geri bildirim",
+  criteria: "Ölçütler",
+  decision: "Karar",
+};
+function workspace() {
+  pageMode = "work";
+  let q = claim(),
+    r = review();
+  if (!rows().some((x) => x[0][0] === group)) group = "K";
+  view.innerHTML = `<div class="row between toolbar">
+ <div><div class="row">${btn("home", "← Yeni inceleme", "crumb")}<span class="pill">v${doc.version}</span>${small(doc.saved ? "Cihazda kayıtlı" : "Geçici · kaydedilmedi")}</div><h1>${esc(doc.name)}</h1><div class="hint">${doc.sample ? "Kurgusal örnek · " : ""}${doc.kind === "plan" ? "Araştırma planı · " : ""}${doc.type} · ${doc.pages.join("").length.toLocaleString("tr-TR")} karakter · ${doc.claims.length} iddia</div></div>
+ <div class="row">${btn("keep:" + doc.id, doc.saved ? "Kaydı yönet" : "Kaydet")}${btn("revise", "Yeni sürüm")}${btn("report", "Raporu aç →", "dark")}</div></div>
+ <div class="work">
+ <aside class="panel reader"><div class="row between"><h2 style="margin:0">Kaynak metin</h2>${btn("coverage", "Kapsam", "outline smallbtn")}</div>${small("Bir cümleye dokunarak kanıt veya yeni iddia ekleyin.")}<div class="row pt"><input class="flex" type="search" id="search" placeholder="Metinde ara…" aria-label="Kaynak metinde ara">${btn("jump", "İddiaya git", "outline smallbtn")}</div><div class="source" id="source"></div></aside>
+ <div class="stack"><section class="panel"><div class="row between">${meta("İddia " + (selected + 1) + " / " + doc.claims.length)}${btn("add", "+ İddia ekle", "outline smallbtn")}</div>
+ ${doc.claims.length > 1 ? sel("chooseClaim", Object.fromEntries(doc.claims.map((c, i) => [i, i + 1 + ". " + c.t.slice(0, 92)])), String(selected)) : ""}
+ <div class="claim">${esc(q.t)}</div>
+ <div class="row"><span class="badge">${esc(routes[q.path])}${q.ai ? " + A" : ""}</span>${small(rows().length + " ölçüt · " + (q.p < 0 ? "Yazar girişi" : locationOf(q.p, q.i)))}${btn("edit", "Düzenle", "smallbtn outline")}</div>
+ ${
+   doc.dual
+     ? `<div class="row pt">${Object.entries(roles)
+         .map(([k, t]) =>
+           btn(
+             "actor:" + k,
+             t + (q[k].locked ? " ✓" : ""),
+             actor === k ? "dark smallbtn" : "smallbtn outline",
+             k === "cons" && !both() ? "disabled" : "",
+           ),
+         )
+         .join(
+           "",
+         )}</div>${small(blind() ? "Sıralı mod · iki ilk yanıt kilitlenene kadar otomatik yorumlar gizli." : "İlk yanıtlar kilitli. Uzlaşı için iki kayıt karşılaştırılabilir.")}`
+     : ""
+ }</section>
+ <div class="panel" id="review"><div class="tabs sub">${Object.entries(tabNames)
+   .map(([k, t]) =>
+     btn(
+       "tab:" + k,
+       t + (k === "criteria" ? " " + progress(r) + "/" + rows().length : ""),
+       tab === k ? "on" : "",
+     ),
+   )
+   .join("")}</div><div id="tab"></div></div></div></div>`;
+  $("#search").oninput = (e) => reader(e.target.value);
+  if ($("#chooseClaim"))
+    $("#chooseClaim").onchange = (e) => {
+      selected = +e.target.value;
+      actor = "r1";
+      tab = "feedback";
+      workspace();
+    };
+  reader();
+  drawTab();
+  if (q.p >= 0) jump(key(q), false);
+}
+let filtered = [],
+  shown = 0;
+function reader(term = "") {
+  filtered = term ? parts.filter((x) => norm(x.t).includes(norm(term))) : parts;
+  shown = 0;
+  $("#source").innerHTML = "";
+  appendSource();
+}
+function appendSource() {
+  let until = Math.min(filtered.length, shown + 120);
+  $("#more")?.remove();
+  let text = "";
+  for (let j = shown; j < until; j++) {
+    let x = filtered[j],
+      k = key(x);
+    if (!j || filtered[j - 1].p !== x.p)
+      text += `<span class="loc">${esc(locationOf(x.p, x.i).split(" · ")[0])}</span>`;
+    text += `<button class="line ${k === key(claim()) ? "selected" : ""}" data-do="pick:${k}" id="s${k}">${esc(x.t)}</button>`;
+  }
+  shown = until;
+  $("#source").insertAdjacentHTML(
+    "beforeend",
+    text +
+      (until < filtered.length
+        ? btn("more", "Daha fazla göster", "outline full", 'id="more"')
+        : "") +
+      (!until ? small("Eşleşme yok.") : ""),
+  );
+}
+function jump(k, scroll = true) {
+  if (!lookup(k)) return toast("Bu iddia elle girildi. Metinden kanıt seçin.");
+  if ($("#search").value) {
+    $("#search").value = "";
+    reader();
+  }
+  while (!$("#s" + k) && shown < filtered.length) appendSource();
+  let t = $("#s" + k),
+    s = $("#source");
+  s.querySelectorAll(".selected").forEach((x) =>
+    x.classList.remove("selected"),
+  );
+  t.classList.add("selected");
+  s.scrollTop +=
+    t.getBoundingClientRect().top - s.getBoundingClientRect().top - 55;
+  if (scroll && innerWidth < 781) s.closest("aside").scrollIntoView();
+}
+function progress(r) {
+  return rows().filter(([id]) => valid(r.rows[id])).length;
+}
+function drawTab() {
+  $("#tab").innerHTML =
+    tab === "feedback"
+      ? feedback()
+      : tab === "criteria"
+        ? criteria()
+        : decision();
+  wireFields();
+}
+function findings(q, interactive = true) {
+  let issues = scan(parts, q);
+  if (!issues.length) return "";
+  return (
+    '<div class="stack compact">' +
+    meta("Metinle eşleşen kontroller") +
+    small(
+      "Çalışma genelindeki eşleşmeler. Seçili iddiayla ilgisini doğrulayın.",
+    ) +
+    issues
+      .map(
+        (x) =>
+          `<div class="tint printrow"><b>${x.id} · ${esc(x.name)}</b><p class="muted">${esc(x.text)}</p><div class="quote">${esc(lookup(x.source).t.slice(0, 300))}${lookup(x.source).t.length > 300 ? "…" : ""}</div>${interactive ? btn("loc:" + x.source, place(x.source) + " →", "smallbtn") + btn("pick:" + x.source + ":" + x.id, "Kanıtı incele", "smallbtn") : small(place(x.source))}</div>`,
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function example(q) {
+  return doc.sample &&
+    samples[doc.sample - 1][2].at(-1).split("\n").at(-1) === q.t
+    ? [
+        "Örnek düzeltme · Geçerli yanıt veren 500 öğrencinin 400’ü (%80) memnun olduğunu bildirdi. 1.000 davetlinin tamamı için sonuç belirsizdir.",
+        "Örnek düzeltme · Sekizinci haftada ortalama fark 4 puandı. Akran desteği olası bir açıklamadır. Kalıcılık ve nedensel aracılık sınanmadı.",
+        "Örnek düzeltme · İki öğrenci çevrim içi ortamda daha rahat olduğunu belirtirken üç öğrenci bağlantı güçlüğünden söz etti.",
+      ][doc.sample - 1]
+    : "";
+}
+function feedback() {
+  const q = claim();
+  if (blind())
+    return `<div class="stack">${call("İlk değerlendirmenizi yardım almadan yapın. Her iki kayıt da kilitlendikten sonra yorumlar ve uyum bilgisi açılır.")}${btn("tab:criteria", "Ölçütleri aç", "solid")}</div>`;
+  return `<div class="stack">${findings(q)}${meta("Yerel metin taraması")}
+ ${small("Dil kalıplarından üretilen kontrol sorularıdır. Bir sorun bulunduğu anlamına gelmez.")}
+ ${tips(q.t, q.path)
+   .map(
+     (x) =>
+       `<div class="linebox"><div class="row mb"><span class="badge">${x.id}</span><b>${x.name}</b></div><p>${x.why}</p><p class="muted">${x.action}</p>${btn("criterion:" + x.id, "Ölçüt ve kanıtı incele →", "smallbtn outline")}</div>`,
+   )
+   .join("")}
+ ${example(q) ? call(example(q)) : ""}
+ ${ratioBox()}<div>${meta("İddia kanıtları")}${evidence(q.evidence, "claim")}${small("Kaynak metinden bir cümle seçerek bu iddiaya bağlayın.")}</div>
+ <div class="tint stack">${meta("İsteğe bağlı · MMAT 2018")}${doc.cloud ? cloudView() : `<div><h3>Bulut analizi</h3>${small("Mevcut hesabınızla YZ destekli ikinci bir yöntem okuması alın. SSAT yanıtlarınız değişmez.")}</div>${btn("cloud", "Kapsamı ve izinleri gör")}`}</div>
+ ${btn("tab:criteria", "Ölçütlere geç →", "solid")}</div>`;
+}
+function ratioBox() {
+  if (
+    !["B", "M-B"].includes(claim().path) &&
+    !/%|yüzde|percent/.test(claim().t)
+  )
+    return "";
+  let a = claim().ratio || [];
+  return `<details><summary>Oran ve eksik yanıt sınırları</summary><div class="stack">${small("İkili sonuç ve kişi başına tek yanıt için kaynak sayılarını girin.")}
+ ${["Olumlu yanıt", "Geçerli yanıt", "Uygun toplam kişi"].map((x, i) => `<label>${x}<input type="number" min="0" id="num${i}" value="${esc(a[i])}" ${review().locked ? "disabled" : ""}></label>`).join("")}
+ ${review().locked ? "" : btn("calc", "Hesapla ve kaydet")}<div id="result">${a.length ? esc(ratio(a)) : ""}</div></div></details>`;
+}
+function ratio([a, b, n]) {
+  let p = (x) =>
+    (x * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  return `${a} / ${b} = %${p(a / b)}. ${n - b} bilinmeyen yanıtla ${n} kişi için uç sınırlar %${p(a / n)} – %${p((a + n - b) / n)}. Bu bir güven aralığı değildir.`;
+}
+function evidence(arr = [], id) {
+  return arr
+    .map(
+      (k) =>
+        `<div class="tint pt"><div class="row between">${btn("loc:" + k, place(k) + " →", "smallbtn")}${review().locked ? "" : btn("remove:" + id + ":" + k, "Kaldır", "smallbtn danger")}</div><div class="quote">${esc(lookup(k)?.t)}</div></div>`,
+    )
+    .join("");
+}
+const labels = { a: "Yöntem", r: "Raporlama", note: "Gerekçe, kaynak ve etki" };
+function criteria() {
+  const r = review(),
+    groups = [...new Set(rows().map((x) => x[0][0]))];
+  return `<div class="row compact mb">${groups.map((k) => btn("module:" + k, k + " · " + rows().filter(([i]) => i[0] === k && valid(r.rows[i])).length + "/6", k === group ? "dark smallbtn" : "outline smallbtn")).join("")}</div>
+ <h3>${esc(modules[group][0])}</h3>${small(modules[group][1])}
+ <div class="pt">${rows()
+   .filter(([id]) => id[0] === group)
+   .map(([id, d, q, y, n]) => {
+     const a = r.rows[id] || {},
+       hits = blind() ? [] : findFor(id, parts),
+       lock = r.locked ? "disabled" : "";
+     return `<details id="m${id}" ${focusRow === id ? "open" : ""}><summary><span class="badge">${id}${valid(a) ? " ✓" : ""}</span> ${esc(q)}</summary><div class="stack">
+ ${meta(d + " / " + dimensions[+d.slice(1) - 1])}
+ <div class="tint"><b>Olumlu kanıt örneği</b>${small(y)}<div class="spacer"></div><b>Karşı örnek</b>${small(n)}</div>
+ ${actor === "cons" ? compare(id) : ""}
+ ${hits.length ? `<div>${small("Metinde geçen ilgili ifadeler · doğrulanmamış adaylar")}${hits.map((x) => btn("pick:" + key(x) + ":" + id, locationOf(x.p, x.i) + " · " + x.t.slice(0, 110) + "…", "outline smallbtn pt")).join("")}</div>` : ""}
+ <div class="grid2">${["a", "r"].map((f) => `<label>${labels[f]}<select data-id="${id}" data-f="${f}" ${lock}>${opts({ "": "Seçin", ...(f === "a" ? answers : asMap(["Açık", "Kısmi", "Yok", "NA"])) }, a[f] || "")}</select></label>`).join("")}</div>
+ <label>${labels.note}<textarea data-id="${id}" data-f="note" ${lock} rows="3">${esc(a.note)}</textarea></label>
+ <div>${meta("Bağlı kanıtlar")}${evidence(a.e, id)}</div>
+ ${lock ? "" : btn("find:" + id, "Kaynak metinden kanıt seç")}
+ ${small("Y, PY, PN ve N için kaynak bağlayın. NI için eksik bilgiyi yazın. NA ise iki alanı da NA seçip gerekçelendirin.")}
+ <div id="status${id}" class="tag">${valid(a) ? "Kayıt tam" : "Kayıt eksik"}</div></div></details>`;
+   })
+   .join("")}</div>
+ <div class="row between pt">${btn("nextgroup", groups.at(-1) === group ? "Karara geç →" : "Sonraki modül →", "solid")}${small(status(r))}</div>`;
+}
+function compare(id) {
+  return ["r1", "r2"]
+    .map((k) => {
+      let a = claim()[k].rows[id];
+      return `<div class="tint"><b>${roles[k]} · ${esc(a?.a)} / ${esc(a?.r)}</b><p>${esc(a?.note)}</p>${(a?.e || []).map((x) => btn("loc:" + x, place(x), "smallbtn outline")).join("")}</div>`;
+    })
+    .join("");
+}
+function stats(q) {
+  const a = agreement(
+    active(q.path, q.ai).map(([id]) => [q.r1.rows[id]?.a, q.r2.rows[id]?.a]),
+  );
+  return a.n
+    ? `İlk yanıtlar · ${a.n} çift · %${(a.po * 100).toFixed(1)} uyum · κ ${a.k === null ? "tanımsız" : a.k.toFixed(3)} · ${active(q.path, q.ai).length - a.n} dışlama (NA). Uyum doğruluk ölçüsü değildir.`
+    : "Karşılaştırılabilir yanıt çifti yok.";
+}
+const decisionFields = {
+  reason: "Bilimsel gerekçe ve ölçüt kodları",
+  narrow: "Savunulabilir ifade veya düzeltme",
+  needed: "Eksik bilgi, itiraz veya kararı değiştirecek kanıt",
+};
+function choices() {
+  return doc.kind === "plan"
+    ? ["Plan açık", "Ayrıntı gerekli", "Yeniden tasarım gerekli"]
+    : verdicts;
+}
+function decision() {
+  let r = review(),
+    q = claim(),
+    missing = rows().filter(([id]) => !valid(r.rows[id]));
+  return `<div class="stack">${both() ? call(stats(q)) : ""}${actor === "cons" ? ["r1", "r2"].map((k) => call(roles[k] + " · " + q[k].decision + " — " + q[k].reason + " " + q[k].narrow + " " + q[k].needed)).join("") : ""}
+ ${missing.length ? `<div>${small(missing.length + " eksik kayıt. Düzenlemek için kodu seçin.")}<div class="row compact pt">${missing.map(([id]) => btn("criterion:" + id, id, "smallbtn outline")).join("")}</div></div>` : call("Seçili maddeler tamamlandı. Kararı kanıta göre gerekçelendirin.")}
+ ${small(doc.kind === "plan" ? "Yalnız planlanan işlemlerin açıklığını değerlendirin." : "Kritik kusur için belgeli sorun, zorunlu bağlantıya etkisi ve bağımsız desteğin yokluğunu birlikte gösterin. Eksik bilgi tek başına kusur değildir.")}
+ <label>Karar<select data-field="decision" ${r.locked ? "disabled" : ""}>${opts({ "": "Karar seçin", ...asMap(choices()) }, r.decision)}</select></label>
+ ${Object.entries(decisionFields)
+   .map(
+     ([f, t]) =>
+       `<label>${t}<textarea rows="3" data-field="${f}" ${r.locked ? "disabled" : ""}>${esc(r[f])}</textarea></label>`,
+   )
+   .join("")}
+ ${r.locked ? call("Kayıt kilitlendi. Değişiklik için yeni sürüm açın.") : btn("lock", "İncelemeyi kilitle", "solid")}
+ ${btn("report", "Taslak ve kararları görüntüle")}</div>`;
+}
+function wireFields() {
+  document.querySelectorAll("[data-f],[data-field]").forEach(
+    (el) =>
+      (el.oninput = () => {
+        let r = review(),
+          { id, f, field } = el.dataset;
+        if (r.locked) return;
+        if (field) r[field] = el.value;
+        else {
+          let a = (r.rows[id] ??= { e: [] });
+          a[f] = el.value;
+          $("#status" + id).textContent = valid(a)
+            ? "Kayıt tam"
+            : "Kayıt eksik";
+          $("#m" + id + " summary span").textContent =
+            id + (valid(a) ? " ✓" : "");
+          $('[data-do="module:' + group + '"]').textContent =
+            group +
+            " · " +
+            rows().filter(([k]) => k[0] === group && valid(r.rows[k])).length +
+            "/6";
+          $('[data-do="tab:criteria"]').textContent =
+            "Ölçütler " + progress(r) + "/" + rows().length;
+        }
+        save();
+      }),
+  );
+}
+import { request, payload } from "./cloud.js";
+function cloudView() {
+  const c = doc.cloud;
+  return `<p>${esc(c.category_reasoning)}</p>${c.truncated ? call("Model yanıtı kesilmiş olabilir.", true) : ""}${Object.entries(
+    c.criteria,
+  )
+    .map(
+      ([id, item]) =>
+        `<details><summary>${esc(id)} · ${esc(item.answer)}</summary><p>${esc(item.justification)}</p>${item.page ? `<div class="quote">${esc(item.evidence)}</div>${small("Metinde bulundu · bölüm / sayfa " + item.page + " · bağlamı doğrulayın")}` : small("Tek bir kaynak bölümünde doğrulanamadı. Alıntı gösterilmiyor.")}</details>`,
+    )
+    .join("")}`;
+}
+function cloud() {
+  let t = payload(doc);
+  dialog(
+    "MMAT bulut analizi",
+    `<div class="stack">${call("Hesabınızdan bir değerlendirme hakkı kullanılır. Bu işlem isteğe bağlıdır.", true)}<p>Çalışma adı ve aşağıda gösterilen ${t.length.toLocaleString("tr-TR")} karakter, Supabase üzerinden Anthropic hizmetine iletilir. Alıntı içerebilen analiz sonucu hesabınızda saklanabilir. Bulut hizmeti MMAT 2018 ölçütlerini inceler. SSAT kararlarını otomatik doldurmaz.</p>
+ <details><summary>Gönderilecek metni incele</summary><textarea readonly rows="8">${esc(t)}</textarea></details>
+ <a href="mmat.html#login" target="_blank" rel="noopener">Hesaba giriş veya kayıt →</a>
+ ${doc.kind === "plan" || t.length < 500 || t.length > 160000 ? call("Yalnız 500–160.000 karakterlik tamamlanmış araştırmalar gönderilebilir. Metniniz kesilmedi.") : loading ? call("Analiz devam ediyor.") : `<label><input type="checkbox" id="consent">Gönderme yetkim var, bu aktarımı ve hak kullanımını onaylıyorum.</label>${btn("send", "Onayla ve bulutta incele", "solid")}`}</div>`,
+  );
+}
+function picker(k, id) {
+  let x = lookup(k),
+    r = review();
+  dialog(
+    place(k),
+    `<div class="stack"><div class="quote" style="max-height:40vh;overflow:auto">${esc(x.t)}</div>${!r.locked ? `<label>Kanıtın bağlı olduğu alan${sel("target", { ...(!blind() ? { claim: "İddia" } : {}), ...Object.fromEntries(rows().map(([i, , q]) => [i, i + " · " + q])) }, id || "claim")}</label>${btn("attach:" + k, "Kanıtı bağla", "solid")}` : ""}${btn("add:" + k, "Ayrı iddia olarak incele")}</div>`,
+  );
+}
+function edit(existing, k) {
+  let q = claim(),
+    x = k ? lookup(k) : null;
+  dialog(
+    existing ? "İddiayı düzenle" : "Yeni iddia",
+    `<div class="stack"><label>İfade<textarea id="wording" rows="4">${esc(existing ? q.t : x?.t)}</textarea></label><label>Desen${sel("route", routes, q.path)}</label><label><input type="checkbox" id="ai2" ${q.ai ? "checked" : ""}>Yapay zekâ modülünü ekle</label>${existing ? small("Yanıt verilmiş veya kanıt bağlanmışsa yeni bir iddia açılır. Eski kayıt korunur.") : ""}${btn("apply:" + (existing ? "edit" : "new") + ":" + (k || ""), "Kaydet", "solid")}</div>`,
+  );
+}
+const listFields = (r) =>
+  Object.entries(decisionFields)
+    .map(([k, v]) =>
+      r[k] ? `<p class="break"><b>${v}</b><br>${esc(r[k])}</p>` : "",
+    )
+    .join("");
+function report() {
+  if (doc.dual && doc.claims.some((q) => !q.r1.locked || !q.r2.locked))
+    return toast(
+      "İki kişilik rapor için her iddianın iki ilk değerlendirmesini de kilitleyin.",
+    );
+  pageMode = "report";
+  let parent = list.find((d) => d.id === doc.parent);
+  view.innerHTML = `<div class="report"><div class="row between mb noprint">${btn("back", "← İncelemeye dön")}${btn("home", "Yeni inceleme")}<div class="row">${btn("csv", "CSV")}${btn("json", "JSON")}${btn("print", "Yazdır / PDF", "solid")}</div></div>
+ <div class="panel"><div class="row between mb">${meta("SSAT 2026 / İnceleme raporu")}${small("v" + doc.version + " · " + date(doc.updated))}</div><h1>${esc(doc.name)}</h1><div class="muted">${doc.sample ? "Kurgusal örnek · " : ""}${doc.kind === "plan" ? "Plan incelemesi" : "Araştırma incelemesi"} · ${doc.claims.length} iddia · ${doc.type} · ${doc.pages.filter((s) => s.trim().length < 40).length} az metinli bölüm</div>
+ ${parent ? `<div class="pt">${meta("Önceki sürüm · v" + parent.version)}${parent.claims.map((q) => `<p>${esc(q.t)} · ${doc.claims.some((c) => c.t === q.t) ? "Aynı ifade" : "Değişti veya seçilmedi"}</p>`).join("")}</div>` : ""}</div>
+ ${doc.claims
+   .map((q, i) => {
+     let r = doc.dual ? q.cons : q.r1,
+       used = active(q.path, q.ai),
+       done = used.filter(([k]) => valid(r.rows[k])).length;
+     return `<article class="panel">${meta("İddia " + (i + 1) + " / " + routes[q.path])}<h2 class="pt">${esc(q.t)}</h2>
+ ${small((q.p < 0 ? "Elle girildi" : locationOf(q.p, q.i)) + " · " + done + "/" + used.length + " madde · " + (q.ai ? "A modülü açık" : "A modülü kapalı"))}
+ <div class="pt mb">${call((r.locked ? "Kilitli" : "Taslak") + " · " + (r.decision || "Karar verilmedi"))}</div>
+ ${doc.dual ? small(stats(q)) : ""}${listFields(r)}
+ ${q.ratio ? call(ratio(q.ratio)) : ""}
+ ${q.evidence.map((k) => `<p class="quote">${esc(place(k))} · ${esc(lookup(k)?.t)}</p>`).join("")}
+ ${example(q) ? call(example(q)) : ""}${findings(q, false)}<h3 class="pt">Yerel kontrol soruları</h3>
+ ${tips(q.t, q.path)
+   .map(
+     (x) =>
+       `<p class="printrow"><b>${x.id} · ${x.name}</b><br>${x.why} ${x.action}</p>`,
+   )
+   .join("")}
+ ${Object.entries(doc.dual ? roles : { r1: "Değerlendirme" })
+   .map(([role, name]) => {
+     let v = q[role];
+     return `<h3 class="pt">${name} · ${esc(v.decision || "Açık")}</h3>${v !== r ? listFields(v) : ""}${used
+       .filter(([id]) => v.rows[id])
+       .map(([id, , t]) => {
+         let a = v.rows[id];
+         return `<div class="linebox printrow"><b>${id} · ${esc(a.a)} / ${esc(a.r)} ${valid(a) ? "" : "(Eksik)"}</b> ${esc(t)}<p>${esc(a.note)}</p>${(a.e || []).map((k) => `<p class="quote">${esc(place(k))} · ${esc(lookup(k)?.t)}</p>`).join("")}</div>`;
+       })
+       .join("")}`;
+   })
+   .join("")}</article>`;
+   })
+   .join("")}
+ ${doc.cloud ? '<section class="panel"><h2>MMAT bulut okuması</h2>' + cloudView() + "</section>" : ""}
+ ${small("SSAT 2026 · Kural seti 0.1 · Yerel dil kalıpları bilimsel hüküm değildir. Kararlar insan değerlendirmesidir. Geçerlik ve güvenirlik ampirik olarak sınanmadı.")}</div>`;
+  scrollTo(0, 0);
+}
+function exportData(format) {
+  const out = doc.claims.map((q) => ({
+    ...q,
+    example: example(q) || undefined,
+    checks: tips(q.t, q.path),
+    signals: scan(parts, q),
+    ratings: Object.entries(doc.dual ? roles : { r1: roles.r1 }).flatMap(
+      ([role]) =>
+        active(q.path, q.ai).map(([id, d, t]) => {
+          let a = q[role].rows[id] || {};
+          return {
+            role,
+            id,
+            d,
+            t,
+            answer: a.a || "",
+            report: a.r || "",
+            note: a.note || "",
+            evidence: (a.e || [])
+              .map((k) => place(k) + " · " + lookup(k)?.t)
+              .join(" | "),
+            verdict: q[role].decision,
+            stage: status(q[role]),
+          };
+        }),
+    ),
+  }));
+  if (format === "json")
+    return download(
+      "SSAT-v" + doc.version + ".json",
+      JSON.stringify(
+        {
+          ...doc,
+          pages: undefined,
+          claims: out.map((q) => ({
+            ...q,
+            source: q.evidence.map((k) => lookup(k)),
+          })),
+          rules: "0.1",
+        },
+        null,
+        2,
+      ),
+      "application/json",
+    );
+  const rows = [
+    [
+      "Çalışma",
+      "Sürüm",
+      "İddia",
+      "Desen",
+      "Rol",
+      "Madde",
+      "Boyut",
+      "Soru",
+      "Yanıt",
+      "Raporlama",
+      "Gerekçe",
+      "Kanıt",
+      "Karar",
+      "Durum",
+    ],
+    ...out.flatMap((q) =>
+      q.ratings.map((r) => [
+        doc.name,
+        doc.version,
+        q.t,
+        q.path,
+        ...Object.values(r),
+      ]),
+    ),
+  ];
+  download(
+    "SSAT-v" + doc.version + ".csv",
+    "\uFEFF" +
+      rows
+        .map((r) =>
+          r
+            .map(
+              (x) =>
+                '"' +
+                String(x)
+                  .replace(/^\s*[=+@-]/, "'$&")
+                  .replaceAll('"', '""') +
+                '"',
+            )
+            .join(";"),
+        )
+        .join("\r\n"),
+    "text/csv;charset=utf-8",
+  );
+}
+function shift(k) {
+  tab = k;
+  drawTab();
+  document
+    .querySelectorAll(".sub button")
+    .forEach((b) => b.classList.toggle("on", b.dataset.do === "tab:" + tab));
+  $("#review").scrollIntoView({ block: "nearest" });
+}
+async function action(cmd, button) {
+  const [op, k, j] = cmd.split(":"),
+    d = list.find((x) => x.id === k);
+  switch (op) {
+    case "close":
+      dlg.close();
+      break;
+    case "library":
+      library();
+      break;
+    case "guide":
+      guide();
+      break;
+    case "privacy":
+      privacy();
+      break;
+    case "home":
+      dlg.close();
+      home();
+      break;
+    case "open":
+      dlg.close();
+      openDoc(d);
+      break;
+    case "keep":
+      if (d.saved && !dlg.open) {
+        library();
+        break;
+      }
+      if (!d.saved) {
+        if (
+          !confirm(
+            "Makale metni ve yanıtlar bu tarayıcıda saklanacak. Bu cihazda kaydetmek istiyor musunuz?",
+          )
+        )
+          return;
+        await autosave;
+        await persist("put", { ...d, saved: true });
+        d.saved = true;
+      } else {
+        await autosave;
+        await persist("delete", d.id);
+        d.saved = false;
+      }
+      if (doc === d && pageMode === "work") workspace();
+      if (dlg.open) library();
+      toast(d.saved ? "Bu tarayıcıya kaydedildi." : "Kalıcı kayıt kaldırıldı.");
+      break;
+    case "delete":
+      if (!confirm("Bu sürüm ve değerlendirmeleri cihazdan silinsin mi?"))
+        return;
+      await autosave;
+      if (d.saved) await persist("delete", d.id);
+      list = list.filter((x) => x !== d);
+      if (d === doc) {
+        doc = null;
+        parts = [];
+        home();
+      }
+      $("#count").textContent = list.length;
+      library();
+      break;
+    case "filemode":
+    case "textmode":
+      $("#drop").hidden = op === "textmode";
+      $("#paste").hidden = op === "filemode";
+      for (let b of document.querySelectorAll(".import .tabs button"))
+        b.classList.toggle("on", b === button);
+      break;
+    case "begin": {
+      let text = !$("#paste").hidden,
+        f = candidate,
+        st = $("#state");
+      button.disabled = true;
+      try {
+        let pages = text
+          ? [$("#paste").value]
+          : await readFile(f, (t) => (st.textContent = t));
+        if (!st.isConnected) return;
+        setup(
+          text
+            ? pages[0].trim().split("\n")[0].slice(0, 95)
+            : f.name.replace(/\.[^.]+$/, ""),
+          pages,
+          text ? "Metin" : f.name.split(".").at(-1).toUpperCase(),
+        );
+      } catch (e) {
+        st.textContent = "Okuma hatası · " + e.message;
+      } finally {
+        button.disabled = false;
+      }
+      break;
+    }
+    case "sample":
+      setup(samples[k][0], samples[k][2], "Örnek", +k + 1);
+      break;
+    case "cancel":
+      revision ? openDoc(doc) : home();
+      break;
+    case "start":
+      start();
+      break;
+    case "revise":
+      home(true);
+      break;
+    case "back":
+      workspace();
+      scrollTo(0, 0);
+      break;
+    case "coverage":
+      dialog(
+        "Belge kapsamı",
+        `<div class="stack">${call("Okunabilen metin incelenir. Görsel, taranmış belge ve tablo düzenini asıl dosyadan kontrol edin. Metin çıkarımı doğruluk garantisi değildir.")}${doc.pages.map((s, i) => small("Bölüm / sayfa " + (i + 1) + " · " + s.length + " karakter · " + (s.trim().length < 40 ? "Eksik olabilir" : "Metin alındı") + " · " + (doc.cloud ? "Bulut analizine dahil" : "Yerel"))).join("")}</div>`,
+      );
+      break;
+    case "jump":
+      jump(key(claim()));
+      break;
+    case "more":
+      appendSource();
+      break;
+    case "pick":
+      picker(
+        k,
+        j || document.querySelector('details[id^="m"][open]')?.id.slice(1),
+      );
+      break;
+    case "loc":
+      jump(k);
+      break;
+    case "find":
+      focusRow = k;
+      document
+        .querySelectorAll('details[id^="m"]')
+        .forEach((e) => (e.open = e.id === "m" + k));
+      $("#search").focus();
+      toast("Kaynak metinde cümle seçin.");
+      break;
+    case "add":
+      edit(false, k);
+      break;
+    case "edit":
+      edit(true);
+      break;
+    case "apply": {
+      let t = $("#wording").value.trim();
+      if (!t) throw Error("İddia yazın.");
+      let x = lookup(j) || parts.find((x) => x.t === t);
+      let v = makeClaim(
+        t,
+        x?.t === t ? x.p : -1,
+        x?.t === t ? x.i : -1,
+        $("#route").value,
+        $("#ai2").checked,
+      );
+      let q = claim();
+      if (
+        k === "edit" &&
+        !q.ratio &&
+        !q.evidence.length &&
+        Object.keys(roles).every(
+          (r) =>
+            !q[r].locked &&
+            !q[r].decision &&
+            !q[r].reason &&
+            !q[r].needed &&
+            !q[r].narrow &&
+            !Object.keys(q[r].rows).length,
+        )
+      )
+        doc.claims[selected] = v;
+      else {
+        doc.claims.push(v);
+        selected = doc.claims.length - 1;
+      }
+      dlg.close();
+      actor = "r1";
+      tab = "feedback";
+      save();
+      workspace();
+      break;
+    }
+    case "remove":
+    case "attach": {
+      if (review().locked) return;
+      let id = op === "attach" ? $("#target").value : k,
+        ref = op === "attach" ? k : j;
+      let arr =
+        id === "claim" ? claim().evidence : (review().rows[id] ??= { e: [] }).e;
+      if (op === "attach") {
+        if (!arr.includes(ref)) arr.push(ref);
+      } else if (arr.includes(ref)) arr.splice(arr.indexOf(ref), 1);
+      dlg.close();
+      save();
+      if (id === "claim") shift("feedback");
+      else action("criterion:" + id);
+      break;
+    }
+    case "calc": {
+      let a = [0, 1, 2].map((i) => $("#num" + i).valueAsNumber);
+      if (
+        !a.every((x) => Number.isSafeInteger(x) && x >= 0) ||
+        a[0] > a[1] ||
+        !a[1] ||
+        a[1] > a[2]
+      )
+        throw Error(
+          "0 ≤ olumlu ≤ geçerli ≤ toplam olmalı. Payda sıfır olamaz.",
+        );
+      claim().ratio = a;
+      save();
+      $("#result").textContent = ratio(a);
+      break;
+    }
+    case "tab":
+      shift(k);
+      break;
+    case "actor":
+      actor = k;
+      focusRow = null;
+      workspace();
+      break;
+    case "module":
+      group = k;
+      focusRow = null;
+      drawTab();
+      break;
+    case "nextgroup": {
+      let gs = [...new Set(rows().map((x) => x[0][0]))],
+        next = gs[gs.indexOf(group) + 1];
+      if (next) {
+        group = next;
+        focusRow = null;
+        drawTab();
+      } else shift("decision");
+      $("#review").scrollIntoView();
+      break;
+    }
+    case "criterion":
+      group = k[0];
+      focusRow = k;
+      shift("criteria");
+      $("#m" + k).scrollIntoView({ block: "nearest" });
+      break;
+    case "lock": {
+      let r = review();
+      if (
+        progress(r) !== rows().length ||
+        !r.decision ||
+        !r.reason.trim() ||
+        !r.narrow.trim()
+      )
+        throw Error(
+          "Tüm maddeleri, kararı, gerekçeyi ve sonuç ifadesini tamamlayın.",
+        );
+      if (
+        ["Belirsiz", "Desteklenmiyor"].includes(r.decision) &&
+        !r.needed.trim()
+      )
+        throw Error("Kararı değiştirecek kanıtı belirtin.");
+      if (doc.pages.some((s) => s.trim().length < 40) && !r.needed.trim())
+        throw Error(
+          "Eksik sayfaların etkisini önce eksik bilgi alanında belirtin.",
+        );
+      if (
+        !Object.values(r.rows).some((x) => x.e?.length) &&
+        r.decision !== "Belirsiz" &&
+        r.decision !== "Ayrıntı gerekli"
+      )
+        throw Error("Bu karar için kaynak metinden en az bir kanıt bağlayın.");
+      if (
+        !confirm(
+          "Bu kayıt kilitlenecek. Bu sürümde düzenlenemez. Devam edilsin mi?",
+        )
+      )
+        return;
+      r.locked = true;
+      r.at = Date.now();
+      save();
+      if (doc.dual && actor !== "cons") {
+        actor = both() ? "cons" : claim().r1.locked ? "r2" : "r1";
+        tab = "criteria";
+        focusRow = null;
+      }
+      workspace();
+      toast("Değerlendirme kilitlendi.");
+      break;
+    }
+    case "cloud":
+      cloud();
+      break;
+    case "send": {
+      if (loading || !$("#consent")?.checked)
+        throw Error("Gönderim onayı gerekli.");
+      let target = doc;
+      loading = true;
+      button.disabled = true;
+      button.textContent = "İnceleniyor…";
+      try {
+        let result = await request(target);
+        if (!list.includes(target)) return;
+        target.cloud = result;
+        if (target.saved) await persist("put", target);
+        if (doc === target && pageMode === "work") {
+          if (button.isConnected) dlg.close();
+          drawTab();
+        }
+        toast("Bulut analizi tamamlandı.");
+      } finally {
+        loading = false;
+        button.disabled = false;
+        button.textContent = "Onayla ve bulutta incele";
+      }
+      break;
+    }
+    case "report":
+      report();
+      break;
+    case "print":
+      document
+        .querySelectorAll(".report details")
+        .forEach((x) => (x.open = true));
+      window.print();
+      break;
+    case "json":
+    case "csv":
+      exportData(op);
+      break;
+  }
+}
+document.addEventListener("click", (e) => {
+  let b = e.target.closest("[data-do]");
+  if (!b) return;
+  action(b.dataset.do, b).catch(error);
+});
+$("#brand").onclick = (e) => {
+  e.preventDefault();
+  home();
+};
+window.addEventListener("beforeunload", (e) => {
+  if (loading || list.some((d) => !d.saved)) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+if (await dbReady)
+  try {
+    list = await persist("getAll");
+  } catch (e) {
+    error(e);
+  }
+$("#count").textContent = list.length;
+home();
