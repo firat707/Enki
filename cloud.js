@@ -1,4 +1,4 @@
-// Compatibility with the deployed, account-metered MMAT endpoint.
+// Optional account-metered MMAT endpoint.
 export function payload(d) {
   return d.pages.map((t, i) => "[[Sayfa " + (i + 1) + "]]\n" + t).join("\n");
 }
@@ -20,7 +20,7 @@ export async function request(d) {
   const { data } = await sb.auth.getSession();
   if (!data.session)
     throw Error(
-      "MMAT ve hesap sekmesinden giriş yapın. Ardından bu pencereye dönün.",
+      "Önce hesabınıza giriş yapın, ardından bulut analizini yeniden başlatın.",
     );
   const text = payload(d);
   if (text.length < 500 || text.length > 160000)
@@ -57,29 +57,45 @@ export async function request(d) {
     quant_component: String(obj.quant_component || ""),
     truncated: !!r.truncated,
   };
-  for (let [id, v] of Object.entries({ ...obj.screening, ...obj.criteria })) {
-    if (!/^(S[12]|[1-5]\.[1-5])$/.test(id) || !v) continue;
-    let quote = String(v.evidence || "").trim();
-    let pages =
-      quote.length >= 8
-        ? d.pages.flatMap((t, i) =>
-            t.replace(/\s+/g, " ").includes(quote.replace(/\s+/g, " "))
-              ? [i + 1]
-              : [],
-          )
-        : [];
-    result.criteria[id] = {
-      answer: String(v.answer || ""),
-      justification: String(v.justification || ""),
-      evidence: quote,
-      page: pages.length === 1 ? pages[0] : null,
-      check: { found: pages.length === 1, part: false },
-    };
-  }
+  result.criteria = verifyReading(
+    { ...obj, criteria: { ...obj.screening, ...obj.criteria } },
+    d.pages,
+  ).criteria;
   if (r.appraisal_id)
     await sb
       .from("appraisals")
       .update({ client_result: result, study_name: d.name })
       .eq("id", r.appraisal_id);
   return result;
+}
+
+// Never import the old reviewer answers into a new SSAT review.
+// Recheck the MMAT quotations against the actual pages being reviewed.
+export function verifyReading(ai, pages) {
+  const criteria = {};
+  for (const [id, item] of Object.entries(ai.criteria || {})) {
+    if (!/^(S[12]|[1-5]\.[1-5])$/.test(id) || !item) continue;
+    const evidence = String(item.evidence || "").trim();
+    const q = evidence.replace(/\s+/g, " ");
+    const hits =
+      q.length < 8
+        ? []
+        : pages.flatMap((t, i) =>
+            t.replace(/\s+/g, " ").includes(q) ? [i + 1] : [],
+          );
+    const page = hits.length === 1 ? hits[0] : null;
+    criteria[id] = {
+      answer: String(item.answer || ""),
+      justification: String(item.justification || ""),
+      evidence: page ? evidence : "",
+      page,
+      check: { found: !!page, part: false },
+    };
+  }
+  return {
+    category: ai.category,
+    category_reasoning: String(ai.category_reasoning || ""),
+    truncated: !!ai.truncated,
+    criteria,
+  };
 }

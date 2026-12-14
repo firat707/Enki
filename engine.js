@@ -235,10 +235,17 @@ const hints = [
   "sentetik|synthetic|generated",
   "aktarim|transfer|saklama",
 ];
+// Keep the page and line anchors even when excluding a bibliography from suggestions.
+export function researchText(parts) {
+  const at = parts.findIndex((x) =>
+    /^(?:references|kaynakça|bibliography)\s*:?$/i.test(x.t),
+  );
+  return at < 0 ? parts : parts.slice(0, at);
+}
 export function findFor(id, parts) {
   let re = new RegExp(hints[items.findIndex((x) => x[0] === id)]);
   let found = [];
-  for (let x of parts)
+  for (let x of researchText(parts))
     if (re.test(norm(x.t))) {
       found.push(x);
       if (found.length === 3) break;
@@ -299,6 +306,7 @@ export const samples = [
 
 // A signal is a passage to verify, never a rating. Results retain their source position.
 export function scan(parts, q) {
+  parts = researchText(parts);
   const events = [],
     t = norm(q.t),
     mods = enabled(q.path, q.ai);
@@ -406,27 +414,57 @@ export function scan(parts, q) {
           x,
         );
     }
-    const p = s.match(/\bp\s*=\s*([0-9]*[.,][0-9]+|[01]\b)/);
-    if (p && +p[1].replace(",", ".") === 0)
-      push(
-        "T5",
-        "Yuvarlanan p değeri",
-        "Gerçek çıktı sıfır mı yoksa gösterim sınırında mı? Yazılımın hassasiyetini kontrol edip uygun üst sınırla raporlayın.",
-        x,
-      );
-    if (
-      p &&
-      +p[1].replace(",", ".") >= 0.05 &&
-      /anlamli (bir )?fark (bulun(muş|du)|saptan)|statistically significant difference/.test(
-        s,
+    // Read the entire literal, including scientific notation. Never parse 0.001 as zero.
+    for (const p of s.matchAll(
+      /\bp\s*=\s*([+−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+−-]?\d+)?)(?![\w]|[.,]\d)/g,
+    )) {
+      const value = Number(p[1].replace(",", ".").replaceAll("−", "-"));
+      if (value < 0 || value > 1)
+        push(
+          "T5",
+          "p değeri aralık dışında",
+          "p değeri 0 ile 1 arasında olmalıdır. İfadeyi analiz çıktısıyla karşılaştırın.",
+          x,
+        );
+      else if (value === 0 && !/[1-9]/.test(p[1].split("e")[0]))
+        push(
+          "T5",
+          "Yuvarlanan p değeri",
+          "Gerçek çıktı sıfır mı yoksa gösterim sınırında mı? Yazılımın hassasiyetini kontrol edip uygun üst sınırla raporlayın.",
+          x,
+        );
+      else if (
+        value >= 0.05 &&
+        /anlamli (bir )?fark (bulun(muş|du)|saptan(di|miş))|statistically significant difference/.test(
+          s,
+        ) &&
+        !/not (?:a )?statistically significant|no (?:statistically )?significant|non.significant/.test(
+          s,
+        ) &&
+        s.match(/\bp\s*=/g)?.length === 1
       )
-    )
-      push(
-        "T5",
-        "Anlamlılık dili",
-        "Eşik 0,05 ise bu p değeri ile kullanılan dili karşılaştırın. Önceden belirlenmiş eşiği ve etkinin büyüklüğünü birlikte raporlayın.",
-        x,
-      );
+        push(
+          "T5",
+          "Anlamlılık dili",
+          "Eşik 0,05 ise bu p değeri ile kullanılan dili karşılaştırın. Önceden belirlenmiş eşiği ve etkinin büyüklüğünü birlikte raporlayın.",
+          x,
+        );
+    }
+    const ci = s.match(
+      /(?:%\s*(?:90|95|99)|(?:90|95|99)\s*%)\s*(?:ga|ci|güven araliği|confidence interval)\s*[:=]?\s*[(\[]?\s*([−+-]?\d+(?:[.,]\d+)?)\s*(?:ile|to|–|-|;|,\s+)\s*([−+-]?\d+(?:[.,]\d+)?)/,
+    );
+    if (ci) {
+      const [lo, hi] = ci
+        .slice(1)
+        .map((n) => Number(n.replace(",", ".").replace("−", "-")));
+      if (lo > hi)
+        push(
+          "T5",
+          "Güven aralığının sınırları",
+          "Alt sınır üst sınırdan büyük görünüyor. Eksi işaretlerini, sıralamayı ve tablo aktarımını kontrol edin.",
+          x,
+        );
+    }
   }
   return events;
 }

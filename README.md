@@ -8,7 +8,7 @@ SSAT her bilimsel iddiayı kaynak metin, araştırma deseni ve gerekçeli değer
 
 ## İlk inceleme
 
-1. **Öğrenci memnuniyeti** örneğini seçin veya metin katmanı olan PDF, DOCX ya da TXT dosyası açın. Metni doğrudan da yapıştırabilirsiniz.
+1. **Çalışma ekle** bölümünde **Öğrenci memnuniyeti** örneğini seçin. Kendi belgeniz için PDF, DOCX veya TXT yükleyin ya da metin yapıştırın ve **SSAT ile değerlendir** düğmesini kullanın.
 2. Deseni ve sonuç cümlesini kontrol edin. **Çalışma alanını aç** düğmesine basın.
 3. Geri bildirimde paydanın hangi öğrenci grubunu kapsadığını inceleyin. Kaynaktan ilgili cümleyi seçip ölçüte bağlayın.
 4. **Raporu aç** ile taslağı okuyun. Yazdırma ekranından PDF kaydedebilir, madde tablosunu CSV veya inceleme verilerini JSON olarak alabilirsiniz.
@@ -21,6 +21,10 @@ SSAT her bilimsel iddiayı kaynak metin, araştırma deseni ve gerekçeli değer
 - Yerel SSAT için hesap ve API anahtarı gerekmez. Kalıcı kayıt seçilirse metin ve yanıtlar bu tarayıcının IndexedDB alanında saklanır. Dışa aktarımlar çalışma içeriği barındırabilir.
 - İsteğe bağlı MMAT bulut okuması kullanıcı onayı ve hesap hakkı gerektirir. Ayrı bir sonuç üretir. SSAT kararlarını değiştirmez.
 
+## Ortak çalışma listesi
+
+SSAT ve MMAT aynı kaynağı paylaşır. MMAT tablosunda bir ölçütün altındaki **Metinde ara** düğmesi, yerel sözcük eşleşmelerini ve tam metin aramasını açar. Bu eşleşmeler herhangi bir yanıtı otomatik işaretlemez. Mevcut MMAT kayıtları `mmat2018.v1` anahtarında kalır. Yeni girişler varsayılan olarak geçicidir. MMAT için **MMAT kaydet**, SSAT için **Kaydet** ayrı kayıt oluşturur. Birini silmek diğerini silmez.
+
 ## Geliştirme
 
 Kök dizinde `python3 -m http.server 8080` çalıştırın ve http://localhost:8080/ adresini açın. Derleme gerekmez. Motor testleri için Node.js 22 veya üzeriyle `node --test engine.test.mjs` çalıştırın.
@@ -31,11 +35,11 @@ Kök dizinde `python3 -m http.server 8080` çalıştırın ve http://localhost:8
 | `bank.js` | Ölçütler, boyutlar ve kanıt örnekleri |
 | `engine.js` | Desen seçimi, metin taraması, tutarlılık ve uyum |
 | `cloud.js` | İzinli MMAT isteği ve alıntı eşleştirme |
-| `assets/` | Yerel PDF.js, fflate, Supabase istemcisi, IBM Plex yazı tipleri ve lisanslar |
+| `assets/` | Yerel PDF.js, fflate, Supabase istemcisi, Inter, Inter Tight ve JetBrains Mono yazı tipleri ve lisanslar |
 
 ## MMAT 2018 ve hesap hizmetleri
 
-Aşağıdaki kurulum ve paket bilgileri yalnızca hesaplı MMAT hizmeti içindir. Mevcut kurulumda veritabanı değişikliği gerekmez.
+Aşağıdaki kurulum ve paket bilgileri yalnızca hesaplı MMAT hizmeti içindir. Yer tutucular içeren `config.js` ile hesap ve bulut işlevleri devre dışıdır. Yerel SSAT ile elle MMAT çalışmaya devam eder.
 
 ### Özellikler
 
@@ -53,7 +57,7 @@ Aşağıdaki kurulum ve paket bilgileri yalnızca hesaplı MMAT hizmeti içindir
 
 | Yol | İçerik |
 |---|---|
-| `mmat.html` | Web sürümü (GitHub Pages). Supabase ile çalışır. |
+| `mmat.html` | Eski adresleri ana sayfadaki ortak editöre yönlendirir. |
 | `config.js` | Supabase proje adresi ve genel (anon) anahtar. |
 | `supabase/migrations/0001_enki.sql` | Veritabanı şeması, güvenlik kuralları (RLS), paket hakkı işlevleri. |
 | `supabase/functions/appraise/index.ts` | Yapay zekâ değerlendirmesini sunucuda yapan Edge Function. |
