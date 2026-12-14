@@ -9,7 +9,7 @@ Enki, araştırmaların ve araştırma önerilerinin bilimsel ve yöntemsel değ
 - Karma yöntem çalışmalarında 1, uygun nicel kategori (2, 3 ya da 4) ve 5 numaralı ölçütlerin birlikte uygulanması ve 5.5 ölçütü için uyarı.
 - İki değerlendirici ve uzlaşı sütunları, yüzde uyum ve Cohen'in kappa katsayısı.
 - Ölçüt bazındaki tablonun ve verilerin dışa aktarımı (HTML, CSV).
-- Hesap başına bir ücretsiz deneme, ikinci denemede ücret bilgisi ve talep formu. Talepler sayfa sahibinin görebildiği "Gelen talepler" bölümünde listelenir.
+- Hesap başına bir ücretsiz deneme. İkinci denemede ücretli paketler (5 değerlendirme ya da 50.000 kelime, 10 değerlendirme ya da 100.000 kelime, sınırsız değerlendirme; isteğe bağlı insan editör değerlendirmesi) ve talep formu gösterilir. Talepler sayfa sahibinin görebildiği "Gelen talepler" bölümünde listelenir.
 
 ## Çalışma ortamı
 

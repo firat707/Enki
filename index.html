@@ -149,7 +149,6 @@ td select{min-width:118px;padding:6px 8px}
 <aside class="offer" aria-label="Ücretsiz deneme">
 <div class="h">Ücretsiz deneme</div>
 <div class="trial" style="border-top:0">Doğrulanmış e-posta adresiyle oturum açan her hesap, bir çalışma için yapay zekâ destekli değerlendirmeyi ücretsiz deneyebilir.</div>
-<div class="f">Çalışmanızı aşağıdaki alana ekleyip değerlendirmeyi başlatabilirsiniz. Bilgi için <a href="https://mitranlil.tr/">mitranlil.tr</a></div>
 </aside>
 </div>
 <div class="wrap">
@@ -238,20 +237,21 @@ td select{min-width:118px;padding:6px 8px}
 <div id="payform">
 <p id="paylead" style="margin-top:0"></p>
 <form id="reqform" novalidate>
-<div class="opts" role="radiogroup" aria-label="Hizmet">
-<label class="opt"><input type="radio" name="svc" value="ai" checked><span><b>Yapay zekâ destekli değerlendirme</b><br><span class="muted">MMAT 2018 ölçütlerine göre kategori önerisi, ölçüt bazında yanıt, gerekçe ve kanıt alıntısı.</span></span><span class="pr">200 TL <small class="muted">/ çalışma</small></span></label>
-<label class="opt"><input type="radio" name="svc" value="ex"><span><b>Uzman akademisyen değerlendirmesi ve dönüt</b><br><span class="muted">En az 15 SSCI makalesi bulunan akademisyenler tarafından yapılan değerlendirme ve yazılı dönüt.</span></span><span class="pr">3.000 TL <small class="muted">/ çalışma</small></span></label>
+<div class="opts" role="radiogroup" aria-label="Paket">
+<label class="opt"><input type="radio" name="svc" value="p5" checked><span><b>5 değerlendirme</b><br><span class="muted">ya da toplam 50.000 kelime</span></span><span class="pr">1.000 TL</span></label>
+<label class="opt"><input type="radio" name="svc" value="p10"><span><b>10 değerlendirme</b><br><span class="muted">ya da toplam 100.000 kelime</span></span><span class="pr">1.800 TL</span></label>
+<label class="opt"><input type="radio" name="svc" value="pinf"><span><b>Sınırsız değerlendirme</b><br><span class="muted">Değerlendirme sayısı sınırı yoktur.</span></span><span class="pr">7.000 TL</span></label>
 </div>
+<label class="opt" style="margin-bottom:12px"><input type="checkbox" id="redit"><span><b>Deneyimli insan editör değerlendirmesi</b><br><span class="muted">Seçtiğiniz pakete eklenebilir.</span></span><span class="pr">+2.500 TL</span></label>
 <div class="fgrid">
 <div><label for="rname">Ad soyad</label><input type="text" id="rname" autocomplete="name" required></div>
 <div><label for="rmail">E-posta</label><input type="email" id="rmail" autocomplete="email" required></div>
 <div><label for="rinst">Kurum</label><input type="text" id="rinst" autocomplete="organization"></div>
-<div><label for="rcount">Çalışma sayısı</label><input type="number" id="rcount" min="1" max="100" value="1" inputmode="numeric"></div>
 <div class="full"><label for="rtitle">Çalışma ya da öneri başlığı</label><input type="text" id="rtitle" required></div>
 <div class="full"><label for="rnote">Notunuz</label><textarea id="rnote" style="min-height:80px"></textarea></div>
 </div>
 <p class="total" id="rtotal"></p>
-<p class="muted" style="margin:0">Tutar bilgi amaçlıdır. Ödeme ve fatura ayrıntıları talebiniz incelendikten sonra e-posta ile iletilir.</p>
+<p class="muted" style="margin:0">Ödeme ve fatura ayrıntıları talebiniz incelendikten sonra e-posta ile iletilir.</p>
 <label class="consent"><input type="checkbox" id="rok"><span>Bu bilgilerin talebimin yanıtlanması amacıyla MitrÆnlil ile paylaşılmasını kabul ediyorum.</span></label>
 <div class="row"><button class="pri" type="submit" id="rsend">Talebi gönder</button><span class="muted" id="rerr" role="alert"></span></div>
 </form>
@@ -601,7 +601,7 @@ $('#src').onchange=renderMatrix;$('#pair').onchange=renderAgree;
 if(window.pdfjsLib){try{pdfjsLib.GlobalWorkerOptions.workerSrc=''}catch(e){}}else $('#pdfstate').textContent='PDF okuyucu yüklenemedi; metni yapıştırarak ekleyebilirsiniz.';
 
 /* deneme hakkı ve talep */
-const MAIL='bilgi@mitranlil.tr',PRICE={ai:200,ex:3000},SVC={ai:'Yapay zekâ destekli değerlendirme',ex:'Uzman akademisyen değerlendirmesi ve dönüt'},TKEY='enki.trial.v1';
+const MAIL='bilgi@mitranlil.tr',PRICE={p5:1000,p10:1800,pinf:7000},EDIT=2500,SVC={p5:'5 değerlendirme ya da 50.000 kelime',p10:'10 değerlendirme ya da 100.000 kelime',pinf:'Sınırsız değerlendirme',ai:'Yapay zekâ destekli değerlendirme',ex:'Uzman akademisyen değerlendirmesi ve dönüt'},TKEY='enki.trial.v1';
 let user=null,db=null,vid=null,owner=false,acctMail='',trial=null,lastReq=null;
 const tl=n=>n.toLocaleString('tr-TR')+' TL';
 const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
@@ -637,21 +637,21 @@ function renderTrial(){const el=$('#trialstate');if(!el)return;
  if(trial.owner){el.textContent='Sahip görünümü: deneme sınırı uygulanmaz'}
  else if(trial.used){el.classList.add('no');el.textContent='Ücretsiz deneme hakkınız kullanıldı'}
  else{el.classList.add('ok');el.textContent='Ücretsiz deneme: 1 değerlendirme hakkınız var'}}
-function svc(){return document.querySelector('input[name=svc]:checked')?.value||'ai'}
-function cnt(){const n=Math.round(+$('#rcount').value);return Number.isFinite(n)&&n>=1?Math.min(n,100):1}
-function calc(){$('#rtotal').textContent='Tahmini tutar: '+tl(PRICE[svc()]*cnt())+' ('+cnt()+' çalışma × '+tl(PRICE[svc()])+')'}
+function svc(){return document.querySelector('input[name=svc]:checked')?.value||'p5'}
+const ed=()=>!!$('#redit').checked;
+function calc(){const t=PRICE[svc()]+(ed()?EDIT:0);$('#rtotal').textContent='Toplam: '+tl(t)+(ed()?' ('+tl(PRICE[svc()])+' paket + '+tl(EDIT)+' insan editör)':'')}
 function openPay(fromTrial){
- $('#paylead').textContent=fromTrial?'Ücretsiz deneme hakkınızı kullandınız. Yeni değerlendirmeler için hizmeti seçip talep formunu doldurabilirsiniz.':'Hizmeti seçip talep formunu doldurabilirsiniz. Talebiniz MitrÆnlil ekibine iletilir.';
+ $('#paylead').textContent=fromTrial?'Ücretsiz deneme hakkınızı kullandınız. Daha fazla değerlendirme için aşağıdaki paketlerden birini seçip talep formunu doldurabilirsiniz.':'Hizmeti seçip talep formunu doldurabilirsiniz. Talebiniz MitrÆnlil ekibine iletilir.';
  $('#payform').hidden=false;$('#paydone').hidden=true;$('#rerr').textContent='';
  if(acctMail&&!$('#rmail').value)$('#rmail').value=acctMail;
  const sel=S.studies.find(x=>x.id===S.sel);if(sel&&!$('#rtitle').value)$('#rtitle').value=sel.name||'';
  calc();const d=$('#paydlg');if(!d.open)d.showModal();$('#rname').focus()}
-function reqText(r){return['Enki değerlendirme talebi','','Hizmet: '+SVC[r.service],'Çalışma sayısı: '+r.count,'Tahmini tutar: '+tl(r.total),'Ad soyad: '+r.name,'E-posta: '+r.email,'Kurum: '+(r.inst||'-'),'Çalışma ya da öneri başlığı: '+r.title,'Not: '+(r.note||'-')].join('\n')}
+function reqText(r){return['Enki değerlendirme talebi','','Paket: '+SVC[r.service],'İnsan editör değerlendirmesi: '+(r.editor?'Evet':'Hayır'),'Toplam: '+tl(r.total),'Ad soyad: '+r.name,'E-posta: '+r.email,'Kurum: '+(r.inst||'-'),'Çalışma ya da öneri başlığı: '+r.title,'Not: '+(r.note||'-')].join('\n')}
 $('#reqform').oninput=calc;
 $('#payclose').onclick=()=>$('#paydlg').close();
 $('#reqform').onsubmit=async e=>{e.preventDefault();const er=$('#rerr');er.textContent='';
- const r={service:svc(),count:cnt(),name:$('#rname').value.trim(),email:$('#rmail').value.trim(),inst:$('#rinst').value.trim(),title:$('#rtitle').value.trim(),note:$('#rnote').value.trim().slice(0,2000),at:Date.now()};
- r.total=PRICE[r.service]*r.count;
+ const r={service:svc(),editor:ed(),name:$('#rname').value.trim(),email:$('#rmail').value.trim(),inst:$('#rinst').value.trim(),title:$('#rtitle').value.trim(),note:$('#rnote').value.trim().slice(0,2000),at:Date.now()};
+ r.total=PRICE[r.service]+(r.editor?EDIT:0);
  if(!r.name||!r.title){er.textContent='Ad soyad ve başlık gereklidir.';return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)){er.textContent='Geçerli bir e-posta adresi yazın.';return}
  if(!$('#rok').checked){er.textContent='Göndermek için onay kutusunu işaretleyin.';return}
@@ -663,7 +663,7 @@ $('#reqform').onsubmit=async e=>{e.preventDefault();const er=$('#rerr');er.textC
  $('#rsend').disabled=false;lastReq=r;
  $('#donehead').textContent=saved?'Talebiniz kaydedildi.':'Talebiniz bu sayfadan kaydedilemedi.';
  $('#donetext').textContent=saved?'MitrÆnlil ekibi talebinizi inceleyerek '+r.email+' adresine dönüş yapacaktır.':'Talebinizi aşağıdaki e-posta adresine göndererek iletebilirsiniz.';
- $('#mailbtn').href='mailto:'+MAIL+'?subject='+encodeURIComponent('Enki değerlendirme talebi: '+SVC[r.service])+'&body='+encodeURIComponent(reqText(r));
+ $('#mailbtn').href='mailto:'+MAIL+'?subject='+encodeURIComponent('Enki paket talebi: '+SVC[r.service])+'&body='+encodeURIComponent(reqText(r));
  $('#payform').hidden=true;$('#paydone').hidden=false;$('#mailbtn').focus()};
 $('#copyreq').onclick=async()=>{if(!lastReq)return;try{await navigator.clipboard.writeText('Alıcı: '+MAIL+'\n\n'+reqText(lastReq));toast('Talep metni kopyalandı.')}catch(e){toast('Kopyalanamadı. Metni elle seçebilirsiniz.')}};
 
@@ -675,11 +675,11 @@ async function loadReqs(){const st=$('#reqstate');st.textContent='Yükleniyor.';
   reqRows=[];for(const d of qs.docs){const it=d.data()?.items;if(Array.isArray(it))for(const r of it)reqRows.push(r)}
   reqRows.sort((a,b)=>(b.at||0)-(a.at||0));
   st.textContent=reqRows.length+' talep'+(ts?', '+ts.docs.length+' kullanılmış deneme hakkı':'')+'.';
-  $('#reqlist').innerHTML=reqRows.length?'<div class="tw"><table class="stack"><thead><tr><th>Tarih</th><th>Ad soyad</th><th>E-posta</th><th>Kurum</th><th>Başlık</th><th>Hizmet</th><th>Adet</th><th>Tutar</th><th>Not</th></tr></thead><tbody>'+reqRows.map(r=>'<tr><td>'+esc(new Date(r.at||0).toLocaleString('tr-TR'))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.inst)+'</td><td>'+esc(r.title)+'</td><td>'+esc(SVC[r.service]||r.service)+'</td><td>'+esc(r.count)+'</td><td>'+esc(tl(+r.total||0))+'</td><td>'+esc(r.note)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Henüz talep yok.</p>'
+  $('#reqlist').innerHTML=reqRows.length?'<div class="tw"><table class="stack"><thead><tr><th>Tarih</th><th>Ad soyad</th><th>E-posta</th><th>Kurum</th><th>Başlık</th><th>Paket</th><th>İnsan editör</th><th>Tutar</th><th>Not</th></tr></thead><tbody>'+reqRows.map(r=>'<tr><td>'+esc(new Date(r.at||0).toLocaleString('tr-TR'))+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.inst)+'</td><td>'+esc(r.title)+'</td><td>'+esc(SVC[r.service]||r.service)+'</td><td>'+esc(r.editor?'Evet':(r.count?r.count+' çalışma':'Hayır'))+'</td><td>'+esc(tl(+r.total||0))+'</td><td>'+esc(r.note)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Henüz talep yok.</p>'
  }catch(e){st.textContent='Talepler yüklenemedi.'}}
 $('#reqload').onclick=loadReqs;
 $('#reqcsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=[['tarih','ad_soyad','eposta','kurum','baslik','hizmet','adet','tutar_tl','not'],...reqRows.map(r=>[new Date(r.at||0).toISOString(),r.name,r.email,r.inst,r.title,SVC[r.service]||r.service,r.count,r.total,r.note])];
+ const rows=[['tarih','ad_soyad','eposta','kurum','baslik','paket','insan_editor','tutar_tl','not'],...reqRows.map(r=>[new Date(r.at||0).toISOString(),r.name,r.email,r.inst,r.title,SVC[r.service]||r.service,r.editor?'evet':'hayir',r.total,r.note])];
  save2('enki_talepler.csv','﻿'+rows.map(x=>x.map(q).join(';')).join('\r\n'),'text/csv')};
 (async()=>{await within(idReady,60000);
  if(owner&&db){$('#talepler').hidden=false;loadReqs()}
