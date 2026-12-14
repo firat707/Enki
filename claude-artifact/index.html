@@ -175,13 +175,14 @@ td select{min-width:118px;padding:6px 8px}
 <div>
 <label for="pname" class="muted">Çalışma adı (ör. Unwin vd., 2021)</label>
 <input type="text" id="pname" autocomplete="off">
-<label for="ptext" class="muted" style="display:block;margin-top:8px">Makale metnini yapıştırın</label>
-<textarea id="ptext" placeholder="Yöntem ve bulgular bölümlerini içeren tam metin daha güvenilir sonuç verir."></textarea>
-<div class="row" style="margin-top:8px"><button id="addtext">Metni ekle</button></div>
+<label for="pabs" class="muted" style="display:block;margin-top:8px">Özet</label>
+<textarea id="pabs" placeholder="Çalışmanın özetini ekleyin."></textarea>
+<p class="muted" style="margin:6px 0 0">Ad ve özet, ardından eklenen PDF dosyasına bağlanır. PDF olmadan yalnızca özetle de ekleyebilirsiniz; bu durumda yöntem ölçütlerinin bir kısmı "Can't tell" olarak kalabilir.</p>
+<div class="row" style="margin-top:8px"><button id="addabs">Özetle ekle</button></div>
 </div>
 </div>
 <div class="row" style="margin-top:18px">
-<button class="pri" id="runall">Bekleyenlerin tümünü değerlendir</button>
+<button class="pri" id="runall">Değerlendir</button>
 <span class="muted" id="aistate">Yapay zekâ bağlantısı denetleniyor.</span>
 <span class="tpill" id="trialstate" hidden></span>
 </div>
@@ -346,7 +347,7 @@ function trimRefs(t){const re=/\n\s*(References|REFERENCES|Kaynakça|KAYNAKÇA|K
 
 /* PDF */
 async function pdfText(file){
- const lib=window.pdfjsLib;if(!lib)throw new Error('PDF okuyucu yüklenemedi. Metni yapıştırarak ekleyebilirsiniz.');
+ const lib=window.pdfjsLib;if(!lib)throw new Error('PDF okuyucu yüklenemedi. Çalışmayı özetle ekleyebilirsiniz.');
  const buf=await file.arrayBuffer();
  const doc=await lib.getDocument({data:buf,isEvalSupported:false,disableFontFace:true,useSystemFonts:true}).promise;
  let out='';
@@ -368,9 +369,10 @@ async function onFiles(files){
  for(const f of files){
   try{let t;
    if(/\.txt$/i.test(f.name))t=await f.text();else t=await pdfText(f);
-   const s=addStudy(f.name.replace(/\.(pdf|txt)$/i,''),t,f.name);
+   const meta=takeMeta();if(meta.abs)t='[[Özet]]\n'+meta.abs+'\n\n'+t;
+   const s=addStudy(meta.name||f.name.replace(/\.(pdf|txt)$/i,''),t,f.name);if(meta.name)s.renamed=true;if(meta.abs){s.abstract=meta.abs;save()}
    $('#pdfstate').textContent=f.name+' eklendi ('+t.length.toLocaleString('tr-TR')+' karakter).';
-   if(t.replace(/\[\[Sayfa \d+\]\]/g,'').trim().length<1500){s.status='metin yetersiz';save();renderAll();toast(f.name+' dosyasından çok az metin çıkarıldı. Taranmış bir PDF olabilir; metni yapıştırarak ekleyin.')}
+   if(t.replace(/\[\[Sayfa \d+\]\]/g,'').trim().length<1500){s.status='metin yetersiz';save();renderAll();toast(f.name+' dosyasından çok az metin çıkarıldı. Taranmış bir PDF olabilir; metin içeren bir PDF sürümünü ekleyin.')}
   }catch(e){$('#pdfstate').textContent=f.name+': '+(e.message||'okunamadı');toast(f.name+' okunamadı.')}}
 }
 
@@ -480,7 +482,7 @@ function renderList(){
  const L=$('#list');
  L.innerHTML=S.studies.map(s=>`<div class="item${s.id===S.sel?' sel':''}" data-id="${s.id}">
  <div><b>${esc(s.name)}</b> ${s.cat?`<span class="chip ${CATS[s.cat].k}" style="padding:2px 8px;font-size:12px">${esc(code(s.cat,s.qc))}</span>`:''}
- <div class="muted">${esc(s.file||'yapıştırılan metin')} · <span class="st ${s.status==='hata'?'err':s.status==='tamam'?'ok':''}">${esc(s.status)}</span>${s.error?' · '+esc(s.error):''}</div></div>
+ <div class="muted">${esc(s.file||'yalnızca özet')} · <span class="st ${s.status==='hata'?'err':s.status==='tamam'?'ok':''}">${esc(s.status)}</span>${s.error?' · '+esc(s.error):''}</div></div>
  <div class="row"><button data-act="open">Aç</button><button data-act="run" ${(!sample||s.status==='çalışıyor'||!s.text)?'disabled':''}>${s.ai?'Yeniden':'Değerlendir'}</button><button data-act="del" aria-label="Sil">Sil</button></div></div>`).join('')||'<p class="muted">Henüz çalışma eklenmedi.</p>'}
 function sel(id,cls,cur,label){return`<select data-r="${cls}" data-c="${id}" aria-label="${esc(label)} ${id}"><option value="">Seçiniz</option>${ANS.map(a=>`<option value="${esc(a)}"${cur===a?' selected':''}>${esc(a)}</option>`).join('')}</select>`}
 function ansHtml(a){return a?`<span class="ans ${a==="Can't tell"?'ct':a}">${SYM[a]} ${esc(a)}</span>`:'<span class="muted">yok</span>'}
@@ -589,8 +591,11 @@ drop.onclick=()=>fi.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){
 fi.onchange=()=>{onFiles([...fi.files]);fi.value=''};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');onFiles([...e.dataTransfer.files])};
-$('#addtext').onclick=()=>{const t=$('#ptext').value;if(t.trim().length<200){toast('Değerlendirme için daha uzun bir metin gerekir.');return}
- const s=addStudy($('#pname').value.trim()||'Yapıştırılan metin',t,'');if($('#pname').value.trim())s.renamed=true;$('#ptext').value='';$('#pname').value='';save()};
+function takeMeta(){const m={name:$('#pname').value.trim(),abs:$('#pabs').value.trim()};$('#pname').value='';$('#pabs').value='';return m}
+$('#addabs').onclick=()=>{const name=$('#pname').value.trim(),abs=$('#pabs').value.trim();
+ if(!name){toast('Çalışma adını yazın.');$('#pname').focus();return}
+ if(abs.length<500){toast('Yalnızca özetle değerlendirme için özet en az 500 karakter olmalıdır. PDF dosyası da ekleyebilirsiniz.');$('#pabs').focus();return}
+ takeMeta();const s=addStudy(name,'[[Özet]]\n'+abs,'');s.renamed=true;s.abstract=abs;save();toast('Çalışma eklendi.')};
 $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.item').dataset.id;const s=S.studies.find(x=>x.id===id);if(!s)return;
  if(b.dataset.act==='open'){S.sel=id;save();renderAll();$('#calisma').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
  if(b.dataset.act==='run'){S.sel=id;appraise(s)}
@@ -598,7 +603,7 @@ $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=
 $('#runall').onclick=runAll;
 $('#src').onchange=renderMatrix;$('#pair').onchange=renderAgree;
 
-if(window.pdfjsLib){try{pdfjsLib.GlobalWorkerOptions.workerSrc=''}catch(e){}}else $('#pdfstate').textContent='PDF okuyucu yüklenemedi; metni yapıştırarak ekleyebilirsiniz.';
+if(window.pdfjsLib){try{pdfjsLib.GlobalWorkerOptions.workerSrc=''}catch(e){}}else $('#pdfstate').textContent='PDF okuyucu yüklenemedi; çalışmayı özetle ekleyebilirsiniz.';
 
 /* deneme hakkı ve talep */
 const MAIL='bilgi@mitranlil.tr',PRICE={p5:1000,p10:1800,pinf:7000},EDIT=2500,SVC={p5:'5 değerlendirme ya da 50.000 kelime',p10:'10 değerlendirme ya da 100.000 kelime',pinf:'Sınırsız değerlendirme',ai:'Yapay zekâ destekli değerlendirme',ex:'Uzman akademisyen değerlendirmesi ve dönüt'},TKEY='enki.trial.v1';
