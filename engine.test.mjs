@@ -64,7 +64,6 @@ test("local numeric checks distinguish rounding from mismatches", () => {
   assert.deepEqual(check("1/3 (%33,3)"), []);
   assert.deepEqual(check("p = 0,000"), ["T5"]);
 });
-import { verifyReading } from "./cloud.js";
 test("numeric warnings read full p values and respect negation", () => {
   const check = (t) =>
     scan(splitPages([t]), { path: "B", t }).map((x) => x.name);
@@ -88,19 +87,12 @@ test("numeric warnings read full p values and respect negation", () => {
     [],
   );
 });
-test("unverified quotations are excluded when reusing a prior reading", () => {
-  const ai = {
-    criteria: {
-      1.1: { evidence: "Birinci sayfa" },
-      2.2: { evidence: "Tekrar eden" },
-      3.1: { evidence: "Metinde yok" },
-    },
-  };
-  const { criteria: c } = verifyReading(ai, [
-    "Birinci    sayfa. Tekrar eden",
-    "Tekrar eden",
-  ]);
-  assert.equal(c["1.1"].page, 1);
-  assert.equal(c["2.2"].page, null);
-  assert.equal(c["3.1"].evidence, "");
+import { verifiedQuote } from "./cloud.js";
+test("AI quotes must occur exactly once in both preview and actual source", () => {
+  const t = "Kayıp veriler raporlandı.";
+  assert.equal(verifiedQuote(t, t, t), t);
+  assert.equal(verifiedQuote(t + t, t, t), "");
+  assert.equal(verifiedQuote(t, t + t, t), "");
+  assert.equal(verifiedQuote(t, "Başka bir metin", t), "");
+  assert.equal(verifiedQuote("Diğer", t, t), "");
 });

@@ -1,4 +1,4 @@
-import { modules, items, dimensions } from "./bank.js";
+import { modules, items, dimensions } from "./bank.js?v=5";
 import {
   scan,
   answers,
@@ -14,7 +14,7 @@ import {
   samples,
   agreement,
   valid,
-} from "./engine.js?v=4";
+} from "./engine.js?v=5";
 const $ = (q) => document.querySelector(q),
   view = $("#view"),
   dlg = $("#dialog");
@@ -69,7 +69,7 @@ function error(e) {
   } else toast(msg);
 }
 const uuid = () => crypto.randomUUID();
-let db,
+let localDb,
   list = [],
   doc,
   parts = [],
@@ -136,7 +136,7 @@ const dbReady = new Promise((resolve) => {
     r.onupgradeneeded = () =>
       r.result.createObjectStore("studies", { keyPath: "id" });
     r.onsuccess = () => {
-      db = r.result;
+      localDb = r.result;
       resolve(true);
     };
     r.onerror = () => resolve(false);
@@ -148,7 +148,7 @@ async function persist(action, value) {
   if (!(await dbReady))
     throw Error("Yerel depolama kapalı. Dışa aktararak kaydedin.");
   return new Promise((ok, no) => {
-    let tx = db.transaction(
+    let tx = localDb.transaction(
         "studies",
         action === "getAll" ? "readonly" : "readwrite",
       ),
@@ -332,96 +332,101 @@ export async function readFile(f, progress) {
   }
 }
 let draft;
-// These are search hints, never a conversion between the instruments.
-const searchModules = {
-  S1: ["K1"],
-  S2: ["K2", "K4"],
-  1.1: ["N1"],
-  1.2: ["N3"],
-  1.3: ["N4"],
-  1.4: ["N6"],
-  1.5: ["N1", "N3", "N4"],
-  2.1: ["R1", "R2"],
-  2.2: ["R3"],
-  2.3: ["T3"],
-  2.4: ["R5"],
-  2.5: ["R4"],
-  3.1: ["K3", "G3"],
-  3.2: ["T1", "G4"],
-  3.3: ["T3"],
-  3.4: ["G2"],
-  3.5: ["G4", "G6"],
-  4.1: ["B2"],
-  4.2: ["B1", "B2"],
-  4.3: ["B4", "T1"],
-  4.4: ["B3"],
-  4.5: ["T4", "B6"],
-  5.1: ["M1"],
-  5.2: ["M4"],
-  5.3: ["M6"],
-  5.4: ["M5"],
-  5.5: ["N4", "T4", "M4"],
-};
-function studyPages(s) {
-  if (s.pageLengths) {
-    let start = (s.abstract ? "[[Özet]]\n" + s.abstract + "\n\n" : "").length;
-    return s.pageLengths.map((len, i) => {
-      start += ("[[Sayfa " + (i + 1) + "]]\n").length;
-      const result = s.text.slice(start, start + len);
-      start += len + 1;
-      return result;
-    });
-  }
-  const pages = s.text.split(/(?:^|\n)\[\[Sayfa \d+\]\]\r?\n/);
-  if (pages.length > 1) pages.shift();
-  return pages;
+const queue = [];
+function pending() {
+  $("#list").innerHTML = queue
+    .map(
+      (s, i) =>
+        `<div class="item"><div><b>${esc(s.name)}</b>${small(s.type + " · " + s.pages.length + " bölüm · Geçici")}</div><div class="row">${btn("inspect:" + i, "İncele")}${btn("discard:" + i, "Kaldır")}</div></div>`,
+    )
+    .join("");
 }
-export function findSource(s, id, question) {
-  const source = splitPages(studyPages(s));
-  const seen = new Set();
-  const hits = (searchModules[id] || [])
-    .flatMap((k) => findFor(k, source))
-    .filter((x) => !seen.has(x) && seen.add(x));
-  dialog(
-    "MMAT 2018 · " + id,
-    `<p>${esc(question)}</p>${small("Yerel terim eşleşmeleri. Her bölümü bağlamıyla inceleyin. Eşleşme bulunmaması, yöntemin uygulanmadığını göstermez.")}<label>Kaynakta ara<input type="search" id="searchMmat" placeholder="Sözcük veya ifade"></label><div id="sourceResults"></div>`,
-  );
-  function show(term) {
-    const matched = term
-      ? source.filter((x) => norm(x.t).includes(term))
-      : hits;
-    $("#sourceResults").innerHTML =
-      small(
-        matched.length +
-          " eşleşme" +
-          (matched.length > 30 ? " · İlk 30 gösteriliyor" : ""),
-      ) +
-      matched
-        .slice(0, 30)
-        .map(
-          (x) =>
-            `<div class="quote"><b>${/\.pdf$/i.test(s.file) ? "s." : "Bölüm"} ${x.p + 1} · satır ${x.i + 1}</b><br>${esc(x.t)}</div>`,
-        )
-        .join("");
-  }
-  show("");
-  $("#searchMmat").oninput = (e) => show(norm(e.target.value));
-}
-export function reviewStudy(s) {
+function reviewSource(s) {
+  if (!s) return toast("Dosya ekleyin veya çalışma metnini yapıştırın.");
   revision = false;
-  const existing = list.find((d) => d.studyId === s.id);
-  if (existing) {
-    if (!existing.cloud && s.ai?.criteria)
-      existing.cloud = verifyReading(s.ai, existing.pages);
-    openDoc(existing);
-    return;
-  }
-  const pages = studyPages(s);
-  setup(s.name, pages, s.type || (/\.pdf$/i.test(s.file) ? "PDF" : "Metin"));
+  setup(s.name, s.pages, s.type);
   draft.studyId = s.id;
-  if (s.ai?.criteria) draft.cloud = verifyReading(s.ai, pages);
+  if (s.abstract) draft.abstract = s.abstract;
 }
-
+function textStudy() {
+  const t = $("#pabs").value.trim();
+  if (!t) return queue[0];
+  if (t.length < 60) throw Error("En az 60 karakterlik çalışma metni girin.");
+  const study = {
+    id: uuid(),
+    type: "Metin",
+    pages: [t],
+    name: $("#pname").value.trim() || t.split("\n")[0].slice(0, 90),
+  };
+  queue.push(study);
+  pending();
+  $("#pabs").value = "";
+  $("#pname").value = "";
+  return study;
+}
+async function addFiles(files) {
+  const status = $("#pdfstate");
+  $("#assess").disabled = true;
+  const failures = [];
+  try {
+    for (const file of files) {
+      try {
+        const pages = await readFile(file, (t) => (status.textContent = t));
+        const size = pages.join("").trim().length;
+        if (size < 60 || size > 1200000)
+          throw Error(
+            "Okunabilir metin 60–1.200.000 karakter olmalı. Taranmış dosyalarda önce OCR yapın.",
+          );
+        queue.push({
+          id: uuid(),
+          name: $("#pname").value.trim() || file.name.replace(/\.[^.]+$/, ""),
+          pages,
+          type: file.name.split(".").pop().toUpperCase(),
+          abstract: $("#pabs").value.trim(),
+        });
+        $("#pabs").value = "";
+        $("#pname").value = "";
+        pending();
+      } catch (e) {
+        failures.push(file.name + " · " + e.message);
+      }
+    }
+    status.textContent =
+      failures.join(" / ") || queue.length + " dosya incelemeye hazır.";
+  } finally {
+    $("#assess").disabled = false;
+  }
+}
+const drop = $("#drop"),
+  input = $("#file");
+drop.onclick = () => input.click();
+drop.onkeydown = (e) => {
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    input.click();
+  }
+};
+drop.ondragover = (e) => {
+  e.preventDefault();
+  drop.classList.add("on");
+};
+drop.ondragleave = () => drop.classList.remove("on");
+drop.ondrop = (e) => {
+  e.preventDefault();
+  drop.classList.remove("on");
+  addFiles([...e.dataTransfer.files]);
+};
+input.onchange = () => {
+  addFiles([...input.files]);
+  input.value = "";
+};
+$("#assess").onclick = () => {
+  try {
+    reviewSource(textStudy());
+  } catch (e) {
+    error(e);
+  }
+};
 function setup(name, pages, type, sample = 0) {
   let text = pages.join("\n");
   if (text.trim().length < 60)
@@ -488,6 +493,12 @@ function start() {
     updated: Date.now(),
     claims: chosen.map((x) => makeClaim(x.t, x.p, x.i, path, ai)),
   };
+  const position = queue.findIndex((s) => s.id === d.studyId);
+  if (position >= 0) {
+    queue.splice(position, 1);
+    pending();
+    $("#pdfstate").textContent = "";
+  }
   list.unshift(d);
   draft = null;
   openDoc(d);
@@ -528,15 +539,16 @@ function guide() {
    )
    .join("")}</div>
  <p>Birincil araştırma dışındaki yayınlarda uzmanlık araçlarını kullanın. SSAT toplam not, etik uygunluk veya yayın kabul kararı üretmez.</p>
- <div>Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu<br><a href="mailto:mfirat@anadolu.edu.tr">mfirat@anadolu.edu.tr</a><br><a href="https://orcid.org/0000-0001-8707-5918" target="_blank" rel="noopener">ORCID 0000-0001-8707-5918</a></div><a href="SSAT-2026.pdf?v=4" target="_blank" rel="noopener">Teknik white paper →</a></div>`,
+ <div>Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu<br><a href="mailto:mfirat@anadolu.edu.tr">mfirat@anadolu.edu.tr</a><br><a href="https://orcid.org/0000-0001-8707-5918" target="_blank" rel="noopener">ORCID 0000-0001-8707-5918</a></div><a href="SSAT-2026.pdf?v=5" target="_blank" rel="noopener">Teknik white paper →</a></div>`,
   );
 }
 function privacy() {
   dialog(
     "Veri ve gizlilik",
     `<div class="stack"><p><b>Yerel inceleme.</b> PDF, TXT ve DOCX dosyaları bu sayfada tarayıcınızda işlenir. Dosya çözümleyicileri ve yazı tipleri aynı siteden yüklenir. Metin yerel analizde sunucuya gönderilmez.</p>
- <p><b>Kayıt.</b> Varsayılan çalışma bellektedir. MMAT listesinde saklamayı seçerseniz kaynak ve MMAT yanıtları bu tarayıcının yerel depolama alanına yazılır. MMAT listesi ve SSAT kayıtları ayrı silinir. Kaydetmeyi seçerseniz metin, varsa alıntılar, yorumlar ve sürümler bu tarayıcıdaki IndexedDB’de tutulur. Bulut hesabı değiştirmek bunları gizlemez. Ortak cihazda kaydetmeyin. “Çalışmalarım” bölümünden her sürümü ayrı silin.</p>
- <p><b>Bulut analizi.</b> Hesabınız ve onayınızla seçilen çalışma metni Supabase üzerinden Anthropic hizmetine gönderilir. Analiz sonucu ve alıntılar hesap geçmişinde saklanabilir. Yerel silme, bulut kayıtlarını ve indirilmiş raporları kaldırmaz. Kimlikleri ayıklayın ve yalnızca paylaşma yetkiniz olan içerikleri gönderin.</p>
+ <p><b>Kayıt.</b> Varsayılan çalışma bellektedir. Kaydetmeyi seçerseniz metin, varsa alıntılar, yorumlar ve sürümler bu tarayıcıdaki IndexedDB’de tutulur. Bulut hesabı değiştirmek bunları gizlemez. Ortak cihazda kaydetmeyin. “Çalışmalarım” bölümünden her sürümü ayrı silin.</p>
+ <p><b>Hesap ve bulut.</b> Giriş ve kayıt Supabase üzerinden yapılır. “Hesabıma kaydet” raporun bir kopyasını hesabınıza gönderir. İddialar, seçili alıntılar, kararlar ve yapay zekâ yorumları hassas bilgi taşıyabilir. Hesap raporlarını “Raporlarım” içinden silin. Yerel kopyalar ve dışa aktarımlar ayrı kalır.</p>
+ <p><b>Groq.</b> Onayladığınız iddia, kaynak parçaları, desen, belge türü ve modül soruları Supabase üzerinden Groq’a gider. Kimlik bilgilerini ayıklayın. Kurum ve veri paylaşma izinlerinizi kontrol edin. Günlük istek sayacı belge metni içermez.</p>
  <p><b>İki değerlendirici.</b> Bu özellik aynı cihazda sıralı çalışır. Görsel gizleme hesap veya kimlik doğrulaması değildir. Paylaşılan cihazdaki kişiler kaydedilen verilere erişebilir.</p><a href="assets/NOTICE.txt" target="_blank" rel="noopener">Yazılım lisansları →</a></div>`,
   );
 }
@@ -559,7 +571,7 @@ function workspace() {
  <div><div class="row">${btn("home", "← Çalışma listesi", "crumb")}<span class="pill">v${doc.version}</span>${small(doc.saved ? "Cihazda kayıtlı" : "Geçici · kaydedilmedi")}</div><h1>${esc(doc.name)}</h1><div class="hint">${doc.sample ? "Kurgusal örnek · " : ""}${doc.kind === "plan" ? "Araştırma planı · " : ""}${doc.type} · ${doc.pages.join("").length.toLocaleString("tr-TR")} karakter · ${doc.claims.length} iddia</div></div>
  <div class="row">${btn("keep:" + doc.id, doc.saved ? "Kaydı yönet" : "Kaydet")}${btn("revise", "Yeni sürüm")}${btn("report", "Raporu aç →", "dark")}</div></div>
  <div class="work">
- <aside class="panel reader"><div class="row between"><h2 style="margin:0">Kaynak metin</h2>${btn("coverage", "Kapsam", "outline smallbtn")}</div>${small("Bir cümleye dokunarak kanıt veya yeni iddia ekleyin.")}<div class="row pt"><input class="flex" type="search" id="search" placeholder="Metinde ara…" aria-label="Kaynak metinde ara">${btn("jump", "İddiaya git", "outline smallbtn")}</div><div class="source" id="source"></div></aside>
+ <aside class="panel reader"><div class="row between"><h2 style="margin:0">Kaynak metin</h2>${btn("coverage", "Kapsam", "outline smallbtn")}</div>${small("Bir cümleye dokunarak kanıt veya yeni iddia ekleyin.")}<div class="row pt"><input class="flex" type="search" id="search" placeholder="Metinde ara…" aria-label="Kaynak metinde ara">${btn("jump", "İddiaya git", "outline smallbtn")}</div>${doc.abstract ? `<details><summary>Eklenen özet</summary><p>${esc(doc.abstract)}</p></details>` : ""}<div class="source" id="source"></div></aside>
  <div class="stack"><section class="panel"><div class="row between">${meta("İddia " + (selected + 1) + " / " + doc.claims.length)}${btn("add", "+ İddia ekle", "outline smallbtn")}</div>
  ${doc.claims.length > 1 ? sel("chooseClaim", Object.fromEntries(doc.claims.map((c, i) => [i, i + 1 + ". " + c.t.slice(0, 92)])), String(selected)) : ""}
  <div class="claim">${esc(q.t)}</div>
@@ -691,7 +703,7 @@ function feedback() {
   const q = claim();
   if (blind())
     return `<div class="stack">${call("İlk değerlendirmenizi yardım almadan yapın. Her iki kayıt da kilitlendikten sonra yorumlar ve uyum bilgisi açılır.")}${btn("tab:criteria", "Ölçütleri aç", "solid")}</div>`;
-  return `<div class="stack">${findings(q)}${meta("Yerel metin taraması")}
+  return `<div class="stack">${aiView(q)}${findings(q)}${meta("Yerel metin taraması")}
  ${small("Dil kalıplarından üretilen kontrol sorularıdır. Bir sorun bulunduğu anlamına gelmez.")}
  ${tips(q.t, q.path)
    .map(
@@ -701,7 +713,7 @@ function feedback() {
    .join("")}
  ${example(q) ? call(example(q)) : ""}
  ${ratioBox()}<div>${meta("İddia kanıtları")}${evidence(q.evidence, "claim")}${small("Kaynak metinden bir cümle seçerek bu iddiaya bağlayın.")}</div>
- <div class="tint stack">${meta("İsteğe bağlı · MMAT 2018")}${doc.cloud ? cloudView() : !window.ssatClient ? small("Bulut hizmeti yapılandırılmamış. MMAT ölçütlerini çalışma listesinde elle değerlendirebilirsiniz.") : `<div><h3>Bulut analizi</h3>${small("Mevcut hesabınızla YZ destekli ikinci bir yöntem okuması alın. SSAT yanıtlarınız değişmez.")}</div>${btn("cloud", "Kapsamı ve izinleri gör")}`}</div>
+ <div class="tint stack">${meta("SSAT · İsteğe bağlı yapay zekâ incelemesi")}${small("Seçtiğiniz modüldeki altı soru için kaynakla karşılaştırabileceğiniz bir yorum alın. Belgeyi göndermeden önce paylaşılacak metni siz seçersiniz.")}${btn("cloud", "Modülü ve metni seç")}</div>
  ${btn("tab:criteria", "Ölçütlere geç →", "solid")}</div>`;
 }
 function ratioBox() {
@@ -841,27 +853,267 @@ function wireFields() {
       }),
   );
 }
-import { request, payload, verifyReading } from "./cloud.js?v=4";
-function cloudView() {
-  const c = doc.cloud;
-  return `<p>${esc(c.category_reasoning)}</p>${c.truncated ? call("Model yanıtı kesilmiş olabilir.", true) : ""}${Object.entries(
-    c.criteria,
-  )
-    .map(
-      ([id, item]) =>
-        `<details><summary>${esc(id)} · ${esc(item.answer)}</summary><p>${esc(item.justification)}</p>${item.page ? `<div class="quote">${esc(item.evidence)}</div>${small("Metinde bulundu · bölüm / sayfa " + item.page + " · bağlamı doğrulayın")}` : small("Tek bir kaynak bölümünde doğrulanamadı. Alıntı gösterilmiyor.")}</details>`,
-    )
-    .join("")}`;
+import { db, request, verifiedQuote } from "./cloud.js?v=5";
+let session = null;
+function setUser(next) {
+  const changed = session?.user.id !== next?.user.id;
+  session = next;
+  $("#acct").innerHTML = next
+    ? btn("history", "Raporlarım") + btn("logout", "Çıkış")
+    : btn("login", "Giriş yap") + btn("signup", "Kayıt ol", "pri");
+  if (changed && dlg.open) dlg.close();
 }
-function cloud() {
-  let t = payload(doc);
+if (db) {
+  db.auth.onAuthStateChange((event, s) => {
+    setUser(s);
+    if (event === "PASSWORD_RECOVERY") auth("newpass");
+  });
+}
+function auth(mode) {
+  const names = {
+    login: "Giriş yap",
+    signup: "Kayıt ol",
+    reset: "Sıfırlama bağlantısı gönder",
+    newpass: "Yeni şifreyi kaydet",
+  };
+  const base = new URL("./", location.href).href;
   dialog(
-    "MMAT bulut analizi",
-    `<div class="stack">${call("Hesabınızdan bir değerlendirme hakkı kullanılır. Bu işlem isteğe bağlıdır.", true)}<p>Çalışma adı ve aşağıda gösterilen ${t.length.toLocaleString("tr-TR")} karakter, Supabase üzerinden Anthropic hizmetine iletilir. Alıntı içerebilen analiz sonucu hesabınızda saklanabilir. Bulut hizmeti MMAT 2018 ölçütlerini inceler. SSAT kararlarını otomatik doldurmaz.</p>
- <details><summary>Gönderilecek metni incele</summary><textarea readonly rows="8">${esc(t)}</textarea></details>
- <button data-do="account">Hesaba giriş veya kayıt</button>
- ${doc.kind === "plan" || t.length < 500 || t.length > 160000 ? call("Yalnız 500–160.000 karakterlik tamamlanmış araştırmalar gönderilebilir. Metniniz kesilmedi.") : loading ? call("Analiz devam ediyor.") : `<label><input type="checkbox" id="consent">Gönderme yetkim var, bu aktarımı ve hak kullanımını onaylıyorum.</label>${btn("send", "Onayla ve bulutta incele", "solid")}`}</div>`,
+    names[mode],
+    `<form id="access" class="stack">
+ ${mode === "newpass" ? "" : '<label>E-posta<input type="email" id="mail" autocomplete="email" required></label>'}
+ ${mode === "reset" ? "" : `<label>Şifre<input type="password" id="pass" minlength="${mode === "login" ? 1 : 8}" autocomplete="${mode === "login" ? "current-password" : "new-password"}" required></label>`}
+ ${mode === "signup" ? '<label><input type="checkbox" required> E-posta adresimin SSAT hesabı açılması için Supabase üzerinde saklanmasını kabul ediyorum.</label>' : ""}
+ <button class="pri">${names[mode]}</button>
+ <div class="row">${mode === "login" ? btn("signup", "Kayıt ol") + btn("reset", "Şifremi unuttum") : btn("login", "Giriş yap")}</div></form>`,
   );
+  $("#access").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = e.submitter;
+    b.disabled = true;
+    const email = $("#mail")?.value.trim(),
+      password = $("#pass")?.value;
+    try {
+      const { error: err } =
+        mode === "login"
+          ? await db.auth.signInWithPassword({ email, password })
+          : mode === "signup"
+            ? await db.auth.signUp({
+                email,
+                password,
+                options: { emailRedirectTo: base },
+              })
+            : mode === "reset"
+              ? await db.auth.resetPasswordForEmail(email, { redirectTo: base })
+              : await db.auth.updateUser({ password });
+      if (err)
+        throw Error(
+          err.status === 429
+            ? "Çok sık denediniz. Biraz bekleyin."
+            : mode === "login"
+              ? "E-posta, şifre ve hesap doğrulamasını kontrol edin."
+              : "İşlem tamamlanamadı. Bilgilerinizi kontrol edin.",
+        );
+      dlg.close();
+      toast(
+        mode === "reset" || (mode === "signup" && !session)
+          ? "E-posta kutunuzu kontrol edin."
+          : "İşlem tamamlandı.",
+      );
+    } catch (e) {
+      error(e);
+    } finally {
+      b.disabled = false;
+    }
+  };
+}
+async function historyList() {
+  if (!session) return auth("login");
+  const uid = session.user.id;
+  const { data, error: err } = await db
+    .from("ssat_reports")
+    .select("id,title,created_at")
+    .eq("owner_id", uid)
+    .order("created_at", { ascending: false });
+  if (uid !== session?.user.id) return;
+  if (err)
+    throw Error(
+      "Hesap raporları açılamadı. SSAT veritabanı kurulumunu kontrol edin.",
+    );
+  dialog(
+    "Raporlarım",
+    small(session.user.email) +
+      `<div class="stack">${data.map((r) => `<div class="linebox"><b>${esc(r.title)}</b>${small(date(r.created_at))}<div class="row">${btn("fetchreport:" + r.id, "Görüntüle")}${btn("fetchjson:" + r.id, "JSON")}${btn("erase:" + r.id, "Sil", "danger")}</div></div>`).join("") || small("Hesabınızda kayıtlı rapor yok. Rapor ekranından bir kopya kaydedebilirsiniz.")}</div>`,
+  );
+}
+async function retrieve(id, op) {
+  if (!session) return auth("login");
+  const uid = session.user.id;
+  if (op === "erase") {
+    if (
+      !confirm("Bu rapor hesabınızdan silinsin mi? Yerel çalışma etkilenmez.")
+    )
+      return;
+    const { error: err } = await db
+      .from("ssat_reports")
+      .delete()
+      .eq("id", id)
+      .eq("owner_id", uid);
+    if (err) throw Error("Rapor silinemedi.");
+    return historyList();
+  }
+  const { data, error: err } = await db
+    .from("ssat_reports")
+    .select("title,report")
+    .eq("owner_id", uid)
+    .eq("id", id)
+    .single();
+  if (uid !== session?.user.id) return;
+  if (err) throw Error("Rapor açılamadı.");
+  if (op === "fetchjson")
+    return download(
+      "SSAT-" + id + ".json",
+      JSON.stringify(data.report, null, 2),
+      "application/json",
+    );
+  dialog(
+    data.title,
+    `<div class="stack">${data.report.claims
+      .map(
+        (q) =>
+          `<div class="linebox"><b>${esc(q.t)}</b><p>${esc((data.report.dual ? q.cons : q.r1)?.decision || "Taslak")}</p>${(q.signals || []).map((x) => small(x.text)).join("")}${aiView(q, false)}${(
+            q.ratings || []
+          )
+            .filter((a) => a.answer || a.note)
+            .map(
+              (a) =>
+                `<p>${esc(a.id)} · ${esc(a.role)} · ${esc(a.answer)}<br>${esc(a.note)}</p>`,
+            )
+            .join("")}</div>`,
+      )
+      .join(
+        "",
+      )}<div class="row">${btn("history", "Geri")}${btn("fetchjson:" + id, "Tüm kaydı indir")}</div></div>`,
+  );
+}
+async function uploadReport() {
+  if (!session) return auth("login");
+  if (
+    pageMode !== "report" ||
+    !confirm(
+      "İddialar, seçilen alıntılar, kararlar ve varsa yapay zekâ yorumları Supabase hesabınıza kaydedilecek. Kaynak dosyası yüklenmez. Devam edilsin mi?",
+    )
+  )
+    return;
+  const report = exportData("object");
+  if (new Blob([JSON.stringify(report)]).size > 2000000)
+    throw Error("Rapor hesap sınırını aşıyor. Yerel JSON çıktısını alın.");
+  const { error: err } = await db
+    .from("ssat_reports")
+    .insert({ title: doc.name.slice(0, 220), report });
+  if (err)
+    throw Error(
+      "Rapor kaydedilemedi. SSAT veritabanı kurulumunu ve oturumu kontrol edin.",
+    );
+  toast("Rapor hesabınıza kaydedildi.");
+}
+function aiView(q, interactive = true) {
+  return Object.values(q.assistance || {})
+    .map(
+      (res) =>
+        `<div class="linebox"><b>${esc(res.group)} · Yapay zekâ incelemesi</b>${small(res.model + " · " + date(res.at))}<p>${esc(res.rewrite)}</p>${res.rows.map((r) => `<details><summary>${esc(r.id)} · ${esc(items.find((x) => x[0] === r.id)?.[2])}</summary><p>${esc(r.comment)}</p>${r.quote ? `<div class="quote">${esc(r.quote)}</div>` : small("Tekil kaynak eşleşmesi doğrulanamadı.")}<p>${esc(r.action)}</p>${interactive ? btn("criterion:" + r.id, "Ölçütü aç", "smallbtn") : ""}</details>`).join("")}</div>`,
+    )
+    .join("");
+}
+function previewAI() {
+  if (blind()) return;
+  if (!session) return auth("login");
+  const q = claim(),
+    groups = [...new Set(rows().map((x) => x[0][0]))];
+  if (q.t.length > 1000)
+    throw Error(
+      "Yapay zekâ incelemesi için en fazla 1.000 karakterlik bir iddia seçin.",
+    );
+  dialog(
+    "SSAT · Yapay zekâ incelemesi",
+    `<div class="stack">${small("Seçili modülün altı sorusu, desen ve belge türü ile aşağıdaki iddia ve metin Supabase üzerinden Groq’a gönderilir. Kimlik bilgilerini çıkarın. Yorumlar yanıtlarınızı değiştirmez.")}
+ <div class="quote">${esc(q.t)}</div><label>Modül${sel("aiGroup", Object.fromEntries(groups.map((k) => [k, k + " · " + modules[k][0]])), groups[0])}</label>
+ <label>Gönderilecek kaynak parçaları<textarea id="excerpt" rows="8" maxlength="5500"></textarea></label>
+ ${small("60–5.500 karakter. Seçimi düzenleyebilirsiniz. Modülü değiştirirseniz metin yeniden seçilir.")}
+ <label><input type="checkbox" id="consent"> Bu metni paylaşmaya yetkiliyim ve aktarımı onaylıyorum.</label>
+ ${btn("send", "Groq ile incele", "solid")}</div>`,
+  );
+  function excerpts() {
+    const g = $("#aiGroup").value,
+      reviewRows = rows().filter(([id]) => id.startsWith(g));
+    const refs = [
+      ...q.evidence,
+      ...reviewRows.flatMap(([id]) => review().rows[id]?.e || []),
+    ];
+    const relevant = [
+      ...refs.map(lookup),
+      lookup(key(q)),
+      ...reviewRows.flatMap(([id]) => findFor(id, parts)),
+      ...scan(parts, q).map((e) => lookup(e.source)),
+      ...parts.slice(0, 12),
+    ];
+    const set = new Set(relevant.filter(Boolean).map((x) => x.t));
+    $("#excerpt").value =
+      doc.pages.join("\n").length <= 5500
+        ? doc.pages.join("\n")
+        : [...set].join("\n").slice(0, 5500);
+    $("#consent").checked = false;
+  }
+  $("#aiGroup").onchange = excerpts;
+  $("#excerpt").oninput = () => ($("#consent").checked = false);
+  excerpts();
+}
+async function sendAI(button) {
+  if (blind() || loading || !$("#consent")?.checked)
+    throw Error("Metni kontrol edip aktarımı onaylayın.");
+  const target = doc,
+    q = claim(),
+    context = $("#excerpt").value.trim(),
+    group = $("#aiGroup").value,
+    user = session?.user.id;
+  if (context.length < 60 || context.length > 5500)
+    throw Error("60–5.500 karakterlik bir kaynak metin seçin.");
+  if (
+    q.assistance?.[group] &&
+    !confirm("Bu modül için önceki yapay zekâ yorumu değiştirilsin mi?")
+  )
+    return;
+  loading = true;
+  button.disabled = true;
+  button.textContent = "İnceleniyor…";
+  try {
+    const res = await request({
+      claim: q.t,
+      context,
+      path: q.path,
+      kind: doc.kind,
+      ai: q.ai,
+      group,
+      consent: true,
+    });
+    if (
+      !list.includes(target) ||
+      !target.claims.includes(q) ||
+      user !== session?.user.id
+    )
+      return;
+    const source = target.pages.join("\n");
+    for (const r of res.rows) r.quote = verifiedQuote(source, context, r.quote);
+    (q.assistance ??= {})[group] = { ...res, at: Date.now() };
+    if (target === doc) save();
+    else if (target.saved) await persist("put", target);
+    if (button.isConnected) dlg.close();
+    if (target === doc && pageMode === "work") drawTab();
+    toast("Modül incelemesi tamamlandı. Her yorumu kaynakla karşılaştırın.");
+  } finally {
+    loading = false;
+    button.disabled = false;
+    button.textContent = "Groq ile incele";
+  }
 }
 function picker(k, id) {
   let x = lookup(k),
@@ -903,7 +1155,7 @@ function report() {
     );
   pageMode = "report";
   let parent = list.find((d) => d.id === doc.parent);
-  view.innerHTML = `<div class="report"><div class="row between mb noprint">${btn("back", "← İncelemeye dön")}${btn("home", "Çalışma listesi")}<div class="row">${btn("csv", "CSV")}${btn("json", "JSON")}${btn("print", "Yazdır / PDF", "solid")}</div></div>
+  view.innerHTML = `<div class="report"><div class="row between mb noprint">${btn("back", "← İncelemeye dön")}${btn("home", "Çalışma listesi")}<div class="row">${btn("cloudsave", "Hesabıma kaydet")}${btn("csv", "CSV")}${btn("json", "JSON")}${btn("print", "Yazdır / PDF", "solid")}</div></div>
  <div class="panel"><div class="row between mb">${meta("SSAT 2026 / İnceleme raporu")}${small("v" + doc.version + " · " + date(doc.updated))}</div><h1>${esc(doc.name)}</h1><div class="muted">${doc.sample ? "Kurgusal örnek · " : ""}${doc.kind === "plan" ? "Plan incelemesi" : "Araştırma incelemesi"} · ${doc.claims.length} iddia · ${doc.type} · ${doc.pages.filter((s) => s.trim().length < 40).length} az metinli bölüm</div>
  ${parent ? `<div class="pt">${meta("Önceki sürüm · v" + parent.version)}${parent.claims.map((q) => `<p>${esc(q.t)} · ${doc.claims.some((c) => c.t === q.t) ? "Aynı ifade" : "Değişti veya seçilmedi"}</p>`).join("")}</div>` : ""}</div>
  ${doc.claims
@@ -917,7 +1169,7 @@ function report() {
  ${doc.dual ? small(stats(q)) : ""}${listFields(r)}
  ${q.ratio ? call(ratio(q.ratio)) : ""}
  ${q.evidence.map((k) => `<p class="quote">${esc(quoteLine(q, k))}</p>`).join("")}
- ${example(q) ? call(example(q)) : ""}${findings(q, false)}<h3 class="pt">Yerel kontrol soruları</h3>
+ ${example(q) ? call(example(q)) : ""}${aiView(q, false)}${findings(q, false)}<h3 class="pt">Yerel kontrol soruları</h3>
  ${tips(q.t, q.path)
    .map(
      (x) =>
@@ -938,7 +1190,6 @@ function report() {
    .join("")}</article>`;
    })
    .join("")}
- ${doc.cloud ? '<section class="panel"><h2>MMAT bulut okuması</h2>' + cloudView() + "</section>" : ""}
  ${small("SSAT 2026 · Kural seti 0.1 · Yerel dil kalıpları bilimsel hüküm değildir. Kararlar insan değerlendirmesidir. Geçerlik ve güvenirlik ampirik olarak sınanmadı.")}</div>`;
   scrollTo(0, 0);
 }
@@ -967,22 +1218,22 @@ function exportData(format) {
         }),
     ),
   }));
+  const report = {
+    ...doc,
+    pages: undefined,
+    abstract: undefined,
+    cloud: undefined,
+    claims: out.map((q) => ({
+      ...q,
+      source: q.evidence.map((k) => lookup(k)),
+    })),
+    rules: "0.1",
+  };
+  if (format === "object") return JSON.parse(JSON.stringify(report));
   if (format === "json")
     return download(
       "SSAT-v" + doc.version + ".json",
-      JSON.stringify(
-        {
-          ...doc,
-          pages: undefined,
-          claims: out.map((q) => ({
-            ...q,
-            source: q.evidence.map((k) => lookup(k)),
-          })),
-          rules: "0.1",
-        },
-        null,
-        2,
-      ),
+      JSON.stringify(report, null, 2),
       "application/json",
     );
   const rows = [
@@ -1201,6 +1452,7 @@ async function action(cmd, button) {
       let q = claim();
       if (
         k === "edit" &&
+        !q.assistance &&
         !q.ratio &&
         !q.evidence.length &&
         Object.keys(roles).every(
@@ -1340,38 +1592,46 @@ async function action(cmd, button) {
       toast("Değerlendirme kilitlendi.");
       break;
     }
-    case "account":
-      dlg.close();
-      document.dispatchEvent(new Event("ssat-login"));
+    case "inspect":
+      reviewSource(queue[+k]);
       break;
-    case "cloud":
-      cloud();
+    case "discard":
+      queue.splice(+k, 1);
+      pending();
+      $("#pdfstate").textContent = "";
       break;
-    case "send": {
-      if (loading || !$("#consent")?.checked)
-        throw Error("Gönderim onayı gerekli.");
-      let target = doc;
-      loading = true;
+    case "login":
+    case "signup":
+    case "reset":
+    case "newpass":
+      auth(op);
+      break;
+    case "logout":
+      await db.auth.signOut({ scope: "local" });
+      toast("Oturum kapatıldı.");
+      break;
+    case "history":
+      await historyList();
+      break;
+    case "fetchjson":
+    case "fetchreport":
+    case "erase":
+      await retrieve(k, op);
+      break;
+    case "cloudsave":
       button.disabled = true;
-      button.textContent = "İnceleniyor…";
       try {
-        let result = await request(target);
-        if (!list.includes(target)) return;
-        target.cloud = result;
-        document.dispatchEvent(new Event("ssat-cloud"));
-        if (target.saved) await persist("put", target);
-        if (doc === target && pageMode === "work") {
-          if (button.isConnected) dlg.close();
-          drawTab();
-        }
-        toast("Bulut analizi tamamlandı.");
+        await uploadReport();
       } finally {
-        loading = false;
         button.disabled = false;
-        button.textContent = "Onayla ve bulutta incele";
       }
       break;
-    }
+    case "cloud":
+      previewAI();
+      break;
+    case "send":
+      await sendAI(button);
+      break;
     case "report":
       report();
       break;
@@ -1402,6 +1662,7 @@ window.addEventListener("beforeunload", (e) => {
 if (await dbReady)
   try {
     list = await persist("getAll");
+    for (const entry of list) delete entry.cloud;
   } catch (e) {
     error(e);
   }

@@ -1,4 +1,4 @@
-import { items } from "./bank.js";
+import { items } from "./bank.js?v=5";
 export const routes = {
   N: "Nitel araştırma",
   R: "Randomize çalışma",

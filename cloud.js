@@ -1,101 +1,55 @@
-// Optional account-metered MMAT endpoint.
-export function payload(d) {
-  return d.pages.map((t, i) => "[[Sayfa " + (i + 1) + "]]\n" + t).join("\n");
-}
-export async function request(d) {
-  const cfg = window.ENKI_CONFIG;
-  if (!cfg?.supabaseUrl) throw Error("Bulut hesabı yapılandırılmamış.");
-  if (!window.supabase)
-    await new Promise((ok, no) => {
-      let s = document.createElement("script");
-      s.onload = ok;
-      s.onerror = no;
-      s.src = "assets/supabase.js";
-      document.head.appendChild(s);
-    });
-  const sb = (window.ssatClient ??= supabase.createClient(
-    cfg.supabaseUrl,
-    cfg.supabaseAnonKey,
-  ));
-  const { data } = await sb.auth.getSession();
-  if (!data.session)
-    throw Error(
-      "Önce hesabınıza giriş yapın, ardından bulut analizini yeniden başlatın.",
-    );
-  const text = payload(d);
-  if (text.length < 500 || text.length > 160000)
-    throw Error(
-      "Bulut analizi 500–160.000 karakter arası tek çalışma gerektirir. Metin kesilmedi.",
-    );
-  const response = await fetch(
-    cfg.supabaseUrl.replace(/\/$/, "") + "/functions/v1/appraise",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + data.session.access_token,
-        apikey: cfg.supabaseAnonKey,
-      },
-      body: JSON.stringify({ text, name: d.name }),
+// This module never receives a model key. All model requests require a user session.
+const config = globalThis.SSAT_CONFIG;
+export const db =
+  config?.publishableKey &&
+  globalThis.supabase?.createClient(config.url, config.publishableKey, {
+    auth: { storageKey: "ssat-2026-session" },
+  });
+export async function request(payload) {
+  const { data } = await db.auth.getSession();
+  if (!data.session) throw Error("Önce giriş yapın.");
+  const response = await fetch(config.url + "/functions/v1/ssat-review", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: config.publishableKey,
+      Authorization: "Bearer " + data.session.access_token,
     },
-  );
-  const r = await response.json();
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(75000),
+  }).catch(() => {
+    throw Error(
+      "SSAT sunucusuna ulaşılamadı. İncelemeye yerel olarak devam edebilirsiniz.",
+    );
+  });
+  const value = await response.json().catch(() => ({}));
   if (!response.ok)
     throw Error(
-      r.error || "Analiz tamamlanamadı. Hesap haklarınızı kontrol edin.",
+      response.status === 404
+        ? "Yapay zekâ hizmeti henüz etkin değil."
+        : value.error || "İşlem tamamlanamadı. Oturumunuzu kontrol edin.",
     );
-  const raw = String(r.text || "");
-  const obj = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
-  if (!/^[1-5]$/.test(obj.category))
-    throw Error("Modelin yanıtı doğrulanamadı. Hesap geçmişini kontrol edin.");
-  const result = {
-    category: String(obj.category),
-    category_reasoning: String(obj.category_reasoning || ""),
-    criteria: {},
-    at: new Date().toLocaleString("tr-TR"),
-    title: d.name,
-    quant_component: String(obj.quant_component || ""),
-    truncated: !!r.truncated,
-  };
-  result.criteria = verifyReading(
-    { ...obj, criteria: { ...obj.screening, ...obj.criteria } },
-    d.pages,
-  ).criteria;
-  if (r.appraisal_id)
-    await sb
-      .from("appraisals")
-      .update({ client_result: result, study_name: d.name })
-      .eq("id", r.appraisal_id);
-  return result;
+  if (
+    !Array.isArray(value.rows) ||
+    value.rows.length !== 6 ||
+    value.group !== payload.group ||
+    new Set(value.rows.map((r) => r.id)).size !== 6 ||
+    value.rows.some(
+      (r) => !new RegExp("^" + payload.group + "[1-6]$").test(r.id),
+    )
+  )
+    throw Error("Yanıt seçili modülle eşleşmedi.");
+  return value;
 }
-
-// Never import the old reviewer answers into a new SSAT review.
-// Recheck the MMAT quotations against the actual pages being reviewed.
-export function verifyReading(ai, pages) {
-  const criteria = {};
-  for (const [id, item] of Object.entries(ai.criteria || {})) {
-    if (!/^(S[12]|[1-5]\.[1-5])$/.test(id) || !item) continue;
-    const evidence = String(item.evidence || "").trim();
-    const q = evidence.replace(/\s+/g, " ");
-    const hits =
-      q.length < 8
-        ? []
-        : pages.flatMap((t, i) =>
-            t.replace(/\s+/g, " ").includes(q) ? [i + 1] : [],
-          );
-    const page = hits.length === 1 ? hits[0] : null;
-    criteria[id] = {
-      answer: String(item.answer || ""),
-      justification: String(item.justification || ""),
-      evidence: page ? evidence : "",
-      page,
-      check: { found: !!page, part: false },
-    };
-  }
-  return {
-    category: ai.category,
-    category_reasoning: String(ai.category_reasoning || ""),
-    truncated: !!ai.truncated,
-    criteria,
-  };
+export function verifiedQuote(source, context, quote) {
+  const norm = (t) =>
+    String(t || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const text = norm(quote);
+  return text.length >= 8 &&
+    norm(source).split(text).length === 2 &&
+    norm(context).split(text).length === 2
+    ? text
+    : "";
 }

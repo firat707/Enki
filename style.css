@@ -80,7 +80,7 @@
 [hidden] {
   display: none !important;
 }
-body.reviewing :is(.hero, #ekle, #calisma, #ozet, #uyum, .foot) {
+body.reviewing :is(.hero, #ekle, .foot) {
   display: none;
 }
 button.plain {
@@ -337,7 +337,7 @@ button.plain {
   }
 }
 @media print {
-  body.reviewing :is(.top, #ssatToast, #hesap, #talepler, .noprint) {
+  body.reviewing :is(.top, #ssatToast, .noprint) {
     display: none;
   }
   #ssat,
@@ -355,4 +355,16 @@ button.plain {
   #ssat .report :is(h1, h2, h3) {
     break-after: avoid;
   }
+}
+#access input[type="email"],
+#access input[type="password"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+#dialog {
+  overflow: auto;
+  max-height: 90dvh;
 }
