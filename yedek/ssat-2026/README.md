@@ -1,6 +1,6 @@
 # SSAT 2026 · Scientific Study Appraisal Tool
 
-[Uygulama](https://firat707.github.io/Enki/) · [White paper](SSAT-2026.pdf) · [Supabase ve Groq kurulumu](https://firat707.github.io/Enki/kurulum.html)
+[Uygulama](https://firat707.github.io/Enki/) · [White paper](SSAT-2026.pdf)
 
 Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu · [ORCID](https://orcid.org/0000-0001-8707-5918) · mfirat@anadolu.edu.tr
 
@@ -20,7 +20,7 @@ SSAT birincil araştırmaların ve araştırma planlarının iddialarını, daya
 ## Kurulum ve test
 
 1. Supabase SQL Editor içinde [SSAT şemasını](supabase/migrations/0002_ssat.sql) çalıştırın. Bu uygulama için gereken tek SQL dosyası budur.
-2. [İşlev kodunu](supabase/functions/ssat-review/index.ts) ssat-review adıyla dağıtın. İşlev oturum belirtecini Auth ile doğrular. Ayrıntılar [kurulum kılavuzunda](https://firat707.github.io/Enki/kurulum.html).
+2. [İşlev kodunu](supabase/functions/ssat-review/index.ts) ssat-review adıyla dağıtın. İşlev oturum belirtecini Auth ile doğrular.
 3. Kök dizinde `python3 -m http.server 8080` çalıştırıp http://localhost:8080/ adresini açın. Yerel motor testleri için `node --test engine.test.mjs` çalıştırın. İşlevin CORS ayarı yayımlanan site içindir.
 4. Ölçütleri değiştirirken bank.js, işlevin BANK sabiti ve white paper dizinini aynı sürümde tutun.
 
