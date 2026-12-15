@@ -5,6 +5,7 @@ import {
   groupIds,
   questions,
   categories,
+  descriptions,
   answers,
   codes,
   summary,
@@ -13,7 +14,7 @@ import {
   passes,
   verify,
   norm,
-} from "./mmat.js";
+} from "./mmat.js?tr=2";
 const $ = (s) => document.querySelector(s),
   dlg = $("#dialog"),
   screen = $("#result");
@@ -158,7 +159,7 @@ const ids = (d) => groups(d.category, d.quant).flatMap(groupIds);
 const label = (d) =>
   d.category === "5"
     ? categories[5] + " · " + categories[d.quant]
-    : categories[d.category] || "Tür belirlenemedi";
+    : categories[d.category] || "Araştırma deseni belirlenemedi";
 
 function study(name, pages = [], type = "Metin") {
   return {
@@ -312,9 +313,9 @@ function preview(d, forced = null) {
   const partial = norm(excerpt) !== norm(d.pages.join("\n"));
   dialog(
     "Yapay zekâ ile ilk değerlendirme",
-    `<div class="stack"><b>${esc(d.name)}</b>${forced ? small("Seçilen tür · " + label(forced)) : ""}
+    `<div class="stack"><b>${esc(d.name)}</b>${forced ? small("Seçilen araştırma deseni · " + label(forced)) : ""}
  ${partial ? '<div class="warn">Belge uzun olduğu için metinden seçilmiş bölümler gösteriliyor. Amaç, yöntem ve bulguların kapsandığını kontrol edin.</div>' : ""}
- ${small("Yalnızca aşağıdaki metin, varsa seçilen tür ve MMAT soruları Supabase üzerinden Groq’a iletilecek. Kimlik bilgilerini çıkarın.")}
+ ${small("Yalnızca aşağıdaki metin, varsa seçilen araştırma deseni ve MMAT soruları Supabase üzerinden Groq’a iletilecek. Kimlik bilgilerini çıkarın.")}
  <label>Gönderilecek metin<textarea id="context" maxlength="14000" rows="9">${esc(excerpt)}</textarea></label>
  ${small("100–14.000 karakter · Otomatik yanıtlar araştırmacı tarafından doğrulanmalıdır.")}
  <label><input type="checkbox" id="consent"> Bu metni paylaşmaya yetkiliyim ve aktarımı onaylıyorum.</label>
@@ -332,7 +333,8 @@ function preview(d, forced = null) {
     })
     .catch(() => {
       if (!activity.isConnected || busy || activity.textContent) return;
-      activity.innerHTML = '<div class="warn">Yapay zekâ hizmetine şu anda ulaşılamıyor. Dosyanız gönderilmedi. Daha sonra yeniden deneyebilir veya boş MMAT formuyla devam edebilirsiniz.</div>' +
+      activity.innerHTML =
+        '<div class="warn">Yapay zekâ hizmetine şu anda ulaşılamıyor. Dosyanız gönderilmedi. Daha sonra yeniden deneyebilir veya boş MMAT formuyla devam edebilirsiniz.</div>' +
         btn("offline", "Boş MMAT formuna geç", "link");
     });
 }
@@ -349,7 +351,7 @@ async function runAI(b) {
   b.disabled = true;
   const state = $("#activity");
   state.textContent =
-    "Araştırma türü, ön eleme soruları ve ölçütler inceleniyor…";
+    "Araştırma deseni, uygunluk soruları ve yöntemsel kalite ölçütleri inceleniyor…";
   try {
     const v = await assess({ text, consent: true, ...forced });
     if (session?.user.id !== user)
@@ -363,7 +365,8 @@ async function runAI(b) {
       partial: norm(text) !== norm(d.pages.join("\n")),
       dirty: true,
     });
-    if (!v.results?.S1 || !v.results.S2) throw Error("Ön eleme sonucu eksik.");
+    if (!v.results?.S1 || !v.results.S2)
+      throw Error("Uygunluk sorularının yanıtları eksik.");
     for (const id of [...codes, ...ids(result)]) {
       const a = v.results[id];
       if (!a) continue;
@@ -387,8 +390,8 @@ async function runAI(b) {
 function changeType(d) {
   editing = d;
   dialog(
-    "Çalışma türünü seçin",
-    `<div class="stack">${small("Araştırmanın yöntem bölümüne göre seçim yapın. Karma yöntem için nicel bileşeni de belirtin.")}
+    "Araştırma desenini seçin",
+    `<div class="stack">${small("Araştırmanın amacını ve yöntemini dikkate alın. Örneğin bir anketle bir grubun özellikleri betimleniyorsa 4. grubu, değişkenler arasındaki ilişki inceleniyorsa 3. grubu seçin.")}
  ${Object.entries(categories)
    .map(([id, t]) => btn("cat:" + id, id + " · " + t, "choice"))
    .join("")}
@@ -398,7 +401,7 @@ function changeType(d) {
 function chooseType(category, quant = "") {
   if (category === "5" && !quant) {
     $("#quant").innerHTML =
-      `<h3>Nicel bileşen</h3><div class="stack">${["2", "3", "4"].map((g) => btn("cat:5:" + g, categories[g], "choice")).join("")}</div>`;
+      `<h3>Nicel bileşenin deseni</h3><div class="stack">${["2", "3", "4"].map((g) => btn("cat:5:" + g, categories[g], "choice")).join("")}</div>`;
     dlg.scrollTop = dlg.scrollHeight;
     return;
   }
@@ -406,7 +409,7 @@ function chooseType(category, quant = "") {
   if (list.includes(d) && d.pages.length && !d.example) {
     dialog(
       "Yeni değerlendirme",
-      `<p>${esc(label({ category, quant }))}</p><div class="stack">${btn("rerun:" + category + ":" + quant, "Bu türle yapay zekâya yeniden değerlendir", "pri")}${btn("blank:" + category + ":" + quant, "Boş MMAT formu aç")}</div>`,
+      `<p>${esc(label({ category, quant }))}</p><div class="stack">${btn("rerun:" + category + ":" + quant, "Seçilen desene göre yeniden değerlendir", "pri")}${btn("blank:" + category + ":" + quant, "Boş MMAT formu aç")}</div>`,
     );
     return;
   }
@@ -428,22 +431,22 @@ function example() {
   const prior = list.find((x) => x.demo);
   if (prior) return open(prior, "ai");
   const lines = [
-    "Öğrenci memnuniyet düzeyi nedir?",
-    "Memnuniyet, geçerliği ve güvenirliği gösterilmiş beş maddelik bir ölçekle ölçüldü.",
-    "Öğrenciler fakültelere göre tabakalı rastgele örneklemeyle seçildi.",
-    "Örneklemin yaş, sınıf ve fakülte dağılımı hedef öğrenci nüfusuyla karşılaştırıldı ve benzer bulundu.",
-    "Geçerli Türkçe form aynı yönergeyle tüm öğrencilere uygulandı.",
-    "Davet edilen 1.000 öğrencinin 500’ü yanıt verdi. Yanıt vermeyenlere ilişkin ek bilgi toplanmadı.",
-    "Tabaka ağırlıkları kullanılarak memnuniyet oranı ve %95 güven aralığı hesaplandı.",
+    "Üniversitemizdeki öğrencilerin ortalama memnuniyet puanı nedir?",
+    "Öğrenci memnuniyeti beş maddelik bir ölçekle ölçüldü.",
+    "Her fakülte bir tabaka olarak tanımlandı. Her tabakadan basit rastgele örneklemeyle öğrenci seçildi.",
+    "Anketi yanıtlayan öğrencilerin yaş, sınıf ve fakülte dağılımları üniversitedeki tüm öğrencilerin dağılımlarına benzerdi.",
+    "Ölçeğin Türkçe formu için üniversite öğrencileriyle yürütülen çalışmalarda geçerlik ve güvenirlik kanıtları elde edilmişti. Tüm katılımcılara aynı yönerge verildi.",
+    "Davet edilen 1.000 öğrencinin 500’ü anketi yanıtladı. Diğer öğrencilerin ankete neden katılmadıkları bilinmiyor.",
+    "Tabaka ağırlıkları kullanılarak ortalama memnuniyet puanı ve bu ortalama için %95 güven aralığı hesaplandı.",
   ];
   const notes = [
-    "Araştırmanın sorusu açıkça belirtilmiş.",
-    "Ölçek, araştırma sorusundaki memnuniyet düzeyini ölçüyor.",
-    "Tabakalı seçim, fakültelerin kapsanmasını sağlıyor.",
-    "Örneklem ve hedef evrenin önemli özellikleri karşılaştırılmış.",
-    "Ölçüm aracı ve uygulama yöntemi açıklanmış.",
-    "Yanıt oranı tek başına yanlılığın düşük olduğunu göstermez. Yanıtlayanlar ile yanıtlamayanları karşılaştıracak bilgi eksik.",
-    "Ağırlıklar ve belirsizlik aralığı örnekleme düzenine uygun.",
+    "Araştırma sorusu, hangi öğrenci grubunda hangi özelliğin ölçüleceğini açıkça belirtiyor.",
+    "Ölçekten elde edilen puanlarla ortalama memnuniyet düzeyi hesaplanabilir.",
+    "Tabakalı rastgele örnekleme, her fakülteden öğrenci seçilmesini sağlıyor.",
+    "Ankete katılan öğrenciler yaş, sınıf ve fakülte dağılımı bakımından hedef evrene benziyor.",
+    "Ölçek için hedef grupta geçerlik ve güvenirlik kanıtları sunulmuş. Uygulama yönergesi tüm katılımcılar için aynı.",
+    "Yanıt oranı %50. Memnuniyet düzeyinin ankete katılma olasılığıyla ilişkili olup olmadığı bilinmiyor. Bu nedenle yanıtlamama yanlılığı riskinin düşük olduğu söylenemiyor.",
+    "Ortalama ve güven aralığı hesaplanırken tabakalı örnekleme deseni dikkate alınmış.",
   ];
   const d = study("Üniversite öğrencilerinin memnuniyeti", [lines.join("\n")]);
   Object.assign(d, {
@@ -451,7 +454,7 @@ function example() {
     demo: true,
     example: true,
     reason:
-      "Amaç, bir öğrenci grubunda memnuniyet oranını betimlemek. Müdahale veya gruplar arası etki karşılaştırması yok.",
+      "Araştırmanın amacı üniversitedeki öğrencilerin ortalama memnuniyet puanını belirlemek. Bu nedenle çalışma, betimsel bir tarama araştırmasıdır.",
   });
   [...codes, ...ids(d)].forEach(
     (id, i) =>
@@ -465,21 +468,17 @@ function example() {
   open(d, "ai");
 }
 const titleOf = (d, r) =>
-  r === "ai"
-    ? d.example
-      ? "Örnek ilk değerlendirme"
-      : "Yapay zekâ"
-    : roles[r];
+  r === "ai" ? (d.example ? "Örnek değerlendirme" : "Yapay zekâ") : roles[r];
 const loc = (d, p) => (d.type === "PDF" ? "s. " + (p + 1) : "Kaynak metin");
 function scoreBlock(d, r) {
   const rows = d[r],
     { components, score } = summary(d, rows);
   if (!passes(rows))
-    return `<div class="warn">${codes.some((id) => rows[id]?.a && rows[id].a !== "Y") ? "Ön eleme uygunluğu doğrulanmadı. İleri değerlendirme uygun olmayabilir. Soru ve veri uyumunu kontrol edin. Puan hesaplanmadı." : "Önce iki ön eleme sorusunu yanıtlayın."}</div>`;
+    return `<div class="warn">${codes.some((id) => rows[id]?.a && rows[id].a !== "Y") ? "Araştırma sorusunun açıklığını ve verilerin soruyu yanıtlamaya elverişli olup olmadığını yeniden inceleyin. İki soruya da “Evet” yanıtı verilene kadar puan hesaplanmaz." : "Önce iki uygunluk sorusunu yanıtlayın."}</div>`;
   if (!components.length)
-    return '<div class="warn">Çalışma türü belirlenemedi veya çalışma MMAT kapsamı dışında. Yalnızca ön eleme gösteriliyor.</div>';
+    return '<div class="warn">Araştırma deseni belirlenemedi veya çalışma MMAT kapsamı dışında. Yalnızca uygunluk soruları gösteriliyor.</div>';
   return `<div class="scores"><div class="score"><div class="label">MMAT ölçüt özeti</div><div class="ratio">${score === null ? "Eksik" : score + "/5 <span>· %" + score * 20 + "</span>"}</div>
- ${small(d.category === "5" ? "En düşük bileşen esas alınır." : "Karşılanan ölçüt sayısı")}</div>
+ ${small(d.category === "5" ? "Üç gruptan alınan en düşük puan" : "Karşılanan ölçüt sayısı")}</div>
  <div class="bars">${components
    .map(
      (c) =>
@@ -490,10 +489,10 @@ function scoreBlock(d, r) {
          )
          .join(
            "",
-         )}</div>${small((c.complete ? c.y + "/5 · " : "") + c.y + " Evet · " + c.n + " Hayır · " + c.u + " Belirtilmemiş" + (!c.complete ? " · " + (5 - c.y - c.n - c.u) + " boş" : ""))}</div>`,
+         )}</div>${small((c.complete ? c.y + "/5 · " : "") + c.y + " Evet · " + c.n + " Hayır · " + c.u + " " + answers.U + (!c.complete ? " · " + (5 - c.y - c.n - c.u) + " boş" : ""))}</div>`,
    )
    .join("")}</div></div>
- <p class="muted">Ön eleme puana katılmaz. Her “Evet” bir ölçütü karşılar. “Belirtilmemiş” bilgi eksikliğini gösterir. MMAT 2018, sonucu tek bir puanla yorumlamaktan kaçınmayı önerir.</p>`;
+ <p class="muted">Uygunluk soruları puana katılmaz. Her “Evet” bir puandır. “Karar verilemiyor” eldeki bilginin yetersiz ya da belirsiz olduğunu gösterir. Özet puanı her ölçüte ilişkin gerekçeyle birlikte yorumlayın.</p>`;
 }
 function row(d, id, r) {
   const a = d[r][id] || {},
@@ -518,7 +517,7 @@ function row(d, id, r) {
  ${a.note && ai ? `<p>${esc(a.note)}</p>` : ""}
  ${a.quote ? `<blockquote>${esc(a.quote)}<small>${loc(d, a.p)} · ${d.example ? "Örnek alıntı" : "Metin eşleşmesi"}</small></blockquote>` : ""}
  ${ai ? "" : `<textarea rows="2" data-note="${id}" aria-label="${id} yorumu" placeholder="Yorum, gerekçe veya kaynak konumu">${esc(a.note)}</textarea>`}
- ${id === "5.5" ? small("Nitel ve nicel ölçütleri birlikte kontrol edin. Bileşenlerden birinin zayıflığı genel sonucu sınırlar.") : ""}
+ ${id === "5.5" ? small("Bu ölçütü yanıtlarken nitel ve nicel bileşenler için verdiğiniz yanıtları birlikte inceleyin.") : ""}
  ${btn("hint:" + id, "Ölçütün açıklaması", "link hint")}</article>`;
 }
 function render() {
@@ -534,7 +533,7 @@ function render() {
     no = results.filter((id) => rows[id]?.a === "N");
   screen.innerHTML = `<div class="row between gap noprint">${btn("home", "← Çalışma ekle", "link")}<div class="row">${btn("guide", "Kılavuz", "link")}${btn("lang", english ? "Türkçe sorular" : "İngilizce sorular", "link")}${btn("print", "Yazdır / PDF")}${btn("csv", "CSV")}${!d.example ? btn("save", "Hesabıma kaydet", "pri") : ""}</div></div>
  <div class="label">${esc(titleOf(d, r))} · MMAT 2018${d.example ? " · Kurgusal çalışma" : ""}</div><h1>${esc(d.name)}</h1>
- <div class="row"><b class="category">${esc(label(d))}</b>${btn("type", "Türü değiştir", "link noprint")}</div>${d.reason ? `<p>${esc(d.reason)}</p>` : ""}
+ <div class="row"><b class="category">${esc(label(d))}</b>${btn("type", "Deseni değiştir", "link noprint")}</div>${d.reason ? `<p>${esc(d.reason)}</p>` : ""}
  ${mode ? small(d.example ? "Kurgusal sonuç. Bu örnek için yapay zekâ çağrısı yapılmadı." : d.model + " · " + (d.partial ? "Seçilmiş metin bölümleri incelendi." : "Okunabilir metnin tamamı incelendi.") + " Sonuçları kaynakla doğrulayın.") : ""}
  <div class="tabs gap noprint">${Object.keys(roles)
    .filter((k) => k !== "ai" || ai)
@@ -546,9 +545,9 @@ function render() {
  <div id="scoreBlock">${scoreBlock(d, r)}</div>
  ${no.length || uncertain.length ? `<div class="warn"><b>İncelenecek ölçütler</b> ${[...no, ...uncertain].map((id) => `<a href="#row-${id}">${id} · ${answers[rows[id].a]}</a>`).join(" &nbsp; ")}</div>` : ""}
  <p class="expert noprint">İnsan editör değerlendirmesi için <b>bilgi@mitranlil.tr</b></p>
- ${["S", ...gs].map((g) => `<section class="group"><h2>${g === "S" ? "Ön eleme soruları" : g + " · " + categories[g]}</h2>${(g === "S" ? codes : groupIds(g)).map((id) => `<div id="row-${id}">${row(d, id, r)}</div>`).join("")}</section>`).join("")}
- ${a ? `<p>İki değerlendiricinin ${a.n} ortak yöntem yanıtında uyum %${(100 * a.p).toFixed(1)}, Cohen κ ${a.k === null ? "tanımsız" : a.k.toFixed(3)}. ${d.copied ? "İlk yanıtlardan kopyalama yapıldı. Bağımsız değerlendirme olarak yorumlamayın." : ""}</p>` : ""}
- <p class="muted">Hong ve ark. (2018) · Mixed Methods Appraisal Tool, version 2018 · Enki</p>`;
+ ${["S", ...gs].map((g) => `<section class="group"><h2>${g === "S" ? "Uygunluk soruları" : g + " · " + categories[g]}</h2>${(g === "S" ? codes : groupIds(g)).map((id) => `<div id="row-${id}">${row(d, id, r)}</div>`).join("")}</section>`).join("")}
+ ${a ? `<p>Her iki değerlendiricinin de yanıtladığı ${a.n} ölçütte gözlenen uyum %${(100 * a.p).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}. Cohen’in kappa katsayısı (κ) ${a.k === null ? "tanımsız" : a.k.toLocaleString("tr-TR", { maximumFractionDigits: 3 })}. ${d.copied ? "İlk yanıtlardan kopyalama yapıldı. Bağımsız değerlendirme olarak yorumlamayın." : ""}</p>` : ""}
+ <p class="muted">Hong ve ark. (2018) · Mixed Methods Appraisal Tool, version 2018 · ${english ? "Özgün İngilizce sorular" : "Enki’nin Türkçe anlatımı"}</p>`;
   screen.querySelectorAll("[data-note]").forEach(
     (el) =>
       (el.oninput = () => {
@@ -561,7 +560,7 @@ function exportCSV(matrix = false) {
   const data = [
     [
       "Çalışma",
-      "Tür",
+      "Araştırma deseni",
       "Değerlendiren",
       "Puan /5",
       "Yüzde",
@@ -627,17 +626,24 @@ function matrix() {
 function guide() {
   dialog(
     "MMAT 2018",
-    `<div class="stack"><p>Birincil ampirik çalışmalar için kullanın. Derleme, kuramsal makale ve henüz veri toplamamış araştırma planlarında puanlama yapılmaz. Ekonomik değerlendirmeler ve tanısal doğruluk çalışmaları için özel araçlar gerekir.</p>
- <p>Önce iki ön eleme sorusunu inceleyin. Bir soruya “Hayır” veya “Belirtilmemiş” yanıtı verilirse çalışmanın uygunluğunu kontrol edin. Kapsam netleşene kadar Enki puan hesaplamaz.</p>
- <p>Çalışma türü için yöntem bölümünü inceleyin. Rastgele örnekleme, müdahale gruplarına rastgele atama anlamına gelmez.</p>
- <ol><li><b>Nitel</b> · Örneğin etnografi, fenomenoloji veya nitel durum çalışması.</li>
- <li><b>Randomize kontrollü nicel</b> · Katılımcı veya kümelerin gruplara rastgele atandığı deneyler.</li>
- <li><b>Randomize kontrollü olmayan nicel</b> · Yarı deneysel, kohort, olgu-kontrol veya analitik kesitsel çalışmalar.</li>
- <li><b>Nicel betimsel</b> · Betimsel tarama, prevalans çalışması veya olgu serisi.</li>
- <li><b>Karma yöntem</b> · Türkçe formdaki “Karışık yöntemli çalışmalar” grubu. Nitel ve nicel bileşenler ile bunların bütünleştirilmesi ayrı değerlendirilir.</li></ol>
- <p><b>Evet</b> ölçüt karşılanıyor. <b>Hayır</b> karşılanmıyor. <b>Belirtilmemiş</b> (Can’t tell) yeterli veya açık bilgi yok. Gerekirse ek yayını inceleyin ya da yazara danışın.</p>
- <p>Beş yanıtta her Evet bir puan getirir. Karma yöntemde üç grubun en düşük puanı kullanılır. Bu isteğe bağlı özet tek başına kalite kararı veya dışlama eşiği değildir.</p>
- <p>İki araştırmacının bağımsız değerlendirme yapması önerilir. Bunun için boş formdan başlayın ve ilk yanıtları aktarmayın. Aynı sekmedeki iki rol birbirine açıktır. Yapay zekâ bir insan değerlendiricinin yerini tutmaz.</p>
+    `<div class="stack"><h3>Hangi araştırmalar değerlendirilebilir?</h3>
+ <p>MMAT, <b>veriye dayalı özgün araştırmaların</b> yöntemsel kalitesini değerlendirmek için kullanılır. Deney yapılması gerekmez.</p>
+ <p>Örneğin öğretmenlerle yapılan görüşmelerin çözümlendiği, öğrencilerin anket yanıtlarının incelendiği veya okul kayıtlarından devamsızlık örüntülerinin belirlendiği araştırmalar bu kapsama girebilir. Gözlem, deney ve benzetim yoluyla elde edilen veriler de kullanılabilir.</p>
+ <p>Sistematik derleme yapıyorsanız MMAT’ı derlemeye aldığınız her bir özgün araştırma için kullanabilirsiniz. Derleme makaleleri, kuramsal yazılar ve henüz bulgu sunmayan araştırma protokolleri kapsam dışındadır. Ekonomik değerlendirmeler ve tanısal doğruluk araştırmaları için ayrı araçlar gerekir.</p>
+ <h3>Araştırma deseni nasıl belirlenir?</h3>
+ <p>Araştırma sorusunu ve yöntem bölümünü birlikte inceleyin. Örnekleme, katılımcıların evrenden nasıl seçildiğiyle ilgilidir. Rastgele atama ise katılımcıların deney ve kontrol gruplarına şansa dayalı olarak dağıtılmasıdır.</p>
+ <ol>${Object.entries(categories)
+   .map(
+     ([id, title]) =>
+       `<li><b>${esc(title)}</b> · ${esc(descriptions[id])}</li>`,
+   )
+   .join("")}</ol>
+ <p><b>Aynı anket, iki farklı amaç.</b> “Öğrencilerin ortalama memnuniyet puanı nedir?” sorusu betimseldir (4. grup). “Derse katılım sıklığı ile memnuniyet puanı arasında ilişki var mı?” sorusunu tek bir zaman diliminde toplanan verilerle inceleyen çalışma ise analitik kesitsel bir araştırmadır (3. grup).</p>
+ <h3>Ölçütler nasıl yanıtlanır?</h3>
+ <p>Önce araştırma sorusunun açık olup olmadığını ve verilerin bu soruyu yanıtlamaya elverişli olup olmadığını inceleyin. Enki’de her iki uygunluk sorusuna “Evet” yanıtı verdiğinizde ilgili ölçütler açılır.</p>
+ <p><b>Evet</b> ölçütün karşılandığını, <b>Hayır</b> karşılanmadığını gösterir. Bilgi eksikse veya yeterince açık değilse <b>Karar verilemiyor</b> (Can’t tell) seçeneğini kullanın. Gerekirse ek yayınları inceleyin veya yazarlardan bilgi isteyin.</p>
+ <p>Enki, karşılanan ölçüt sayısını beş üzerinden gösterir. Karma yöntem araştırmalarında nitel bileşen, nicel bileşen ve bu iki bileşenin bütünleştirilmesi ayrı ayrı değerlendirilir. Özet puan, üç puanın en düşüğüdür. MMAT, her ölçüte ilişkin değerlendirmeyi ayrı ayrı raporlamayı önerir.</p>
+ <p>İki araştırmacının önce bağımsız değerlendirme yapması önerilir. Her biri boş formla başlamalıdır. Aynı tarayıcı sekmesindeki değerlendiriciler birbirlerinin yanıtlarını görebilir.</p>
  <a href="https://mixedmethodsappraisaltoolpublic.pbworks.com/w/page/24607821/FrontPage" target="_blank" rel="noopener">Resmî MMAT kaynakları ↗</a></div>`,
   );
 }
