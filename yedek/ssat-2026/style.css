@@ -1,0 +1,370 @@
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(assets/inter-latin-ext-wght-normal.woff2) format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* inter-latin-wght-normal */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(assets/inter-latin-wght-normal.woff2) format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Inter Tight";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(assets/inter-tight-latin-ext-wght-normal.woff2)
+    format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* inter-tight-latin-wght-normal */
+@font-face {
+  font-family: "Inter Tight";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(assets/inter-tight-latin-wght-normal.woff2)
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url(assets/jetbrains-mono-latin-ext-wght-normal.woff2)
+    format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* jetbrains-mono-latin-wght-normal */
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url(assets/jetbrains-mono-latin-wght-normal.woff2)
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+/* The original worksheet styles in index.html also apply to SSAT. */
+[hidden] {
+  display: none !important;
+}
+body.reviewing :is(.hero, #ekle, .foot) {
+  display: none;
+}
+button.plain {
+  font-size: 14px;
+  border: none;
+  border-radius: 4px;
+  padding: 0 4px;
+  min-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--blue);
+}
+#list .item,
+#records .item,
+#ssat,
+#dialog,
+.acct {
+  overflow-wrap: anywhere;
+}
+#ssat section {
+  padding: 0;
+  border: 0;
+}
+#ssat h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin: 10px 0;
+}
+#ssat h2,
+#dialog h2 {
+  font-size: 22px;
+}
+#ssat input:not([type]),
+#dialog input:not([type]),
+#dialog input[type="search"],
+#ssat input[type="search"] {
+  font: inherit;
+  background: white;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  width: 100%;
+}
+:is(#ssat, #dialog) :is(input, select, textarea) {
+  margin-top: 5px;
+  accent-color: var(--blue);
+}
+:is(#ssat, #dialog) textarea {
+  min-height: 74px;
+}
+:is(#ssat, #dialog) button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(#ssat, #dialog) button:is(.solid, .dark) {
+  background: var(--ink);
+  color: white;
+}
+:is(#ssat, #dialog) button:is(.solid, .dark):hover {
+  background: var(--red);
+  border-color: var(--red);
+}
+:is(#ssat, #dialog) .smallbtn {
+  padding: 5px 12px;
+  min-height: 34px;
+  font-size: 13px;
+}
+:is(#ssat, #dialog) .danger {
+  color: var(--red);
+}
+:is(#ssat, #dialog) .hint {
+  font-size: 14px;
+  color: var(--mute);
+  margin: 5px 0;
+}
+:is(#ssat, #dialog) .stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+:is(#ssat, #dialog) .compact {
+  gap: 8px;
+}
+:is(#ssat, #dialog) .between {
+  justify-content: space-between;
+}
+:is(#ssat, #dialog) .mb {
+  margin-bottom: 14px;
+}
+:is(#ssat, #dialog) .pt {
+  margin-top: 14px;
+}
+:is(#ssat, #dialog) .full {
+  width: 100%;
+}
+:is(#ssat, #dialog) .tag,
+.loc {
+  font: 12px/1.5 var(--fm);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+:is(#ssat, #dialog) .badge {
+  font: 600 13px var(--fm);
+  color: var(--blue);
+}
+:is(#ssat, #dialog) .tint {
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 12px;
+}
+:is(#ssat, #dialog) .linebox {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0 16px;
+}
+:is(#ssat, #dialog) .quote {
+  font-size: 15px;
+  padding-left: 12px;
+  border-inline-start: 3px solid var(--blue);
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+:is(#ssat, #dialog) .call {
+  border-left: 4px solid var(--blue);
+  padding: 10px 14px;
+  background: var(--mist);
+}
+:is(#ssat, #dialog) .warning {
+  border-color: var(--red);
+  background: var(--soft);
+}
+:is(#ssat, #dialog) details {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+:is(#ssat, #dialog) summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+:is(#ssat, #dialog) details[open] > summary {
+  margin-bottom: 14px;
+}
+#ssat .work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 20px;
+  align-items: start;
+}
+#ssat .toolbar {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+}
+#ssat .panel {
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 12px;
+}
+#ssat .claim {
+  font: 600 21px/1.35 var(--fd);
+  margin: 14px 0;
+}
+#ssat .narrow {
+  max-width: 830px;
+  margin: auto;
+}
+#ssat .reader {
+  position: sticky;
+  top: 10px;
+}
+#ssat .source {
+  height: calc(100vh - 255px);
+  min-height: 220px;
+  overflow: auto;
+  margin-top: 14px;
+}
+#ssat .loc {
+  display: block;
+  margin: 8px 0;
+}
+#ssat .line {
+  background: none;
+  color: var(--ink);
+  border-radius: 0;
+  display: block;
+  text-align: left;
+  font-weight: 400;
+  border: 0;
+  min-height: 0;
+  padding: 5px;
+  width: 100%;
+}
+#ssat .line:hover {
+  background: var(--soft);
+}
+#ssat .line.selected {
+  box-shadow: inset 3px 0 var(--red);
+  background: var(--mist);
+  padding-left: 10px;
+}
+#ssat .report {
+  max-width: 860px;
+  margin: auto;
+  display: grid;
+  gap: 16px;
+}
+#ssat .grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#ssat .flex {
+  flex: 1;
+}
+#dialog {
+  padding: 20px;
+}
+#dialog .close {
+  font-size: 24px;
+  padding: 0;
+  width: 40px;
+  min-height: 40px;
+}
+#ssatToast {
+  position: fixed;
+  inset-inline: 16px;
+  bottom: 16px;
+  margin: auto;
+  max-width: 530px;
+  background: var(--ink);
+  color: white;
+  border-radius: 10px;
+  padding: 12px;
+  z-index: 3;
+}
+@media (max-width: 820px) {
+  #ssat .work,
+  .item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ssat .reader {
+    position: static;
+  }
+  #ssat .source {
+    height: 27vh;
+    min-height: 140px;
+  }
+  #ssat .panel {
+    padding: 12px;
+  }
+  .top .wrap {
+    padding-block: 12px;
+  }
+}
+@media print {
+  body.reviewing :is(.top, #ssatToast, .noprint) {
+    display: none;
+  }
+  #ssat,
+  #ssat .wrap,
+  #ssat .panel {
+    padding: 0;
+    border: 0;
+  }
+  #ssat .report {
+    display: block;
+  }
+  #ssat .report .printrow {
+    break-inside: avoid;
+  }
+  #ssat .report :is(h1, h2, h3) {
+    break-after: avoid;
+  }
+}
+#access input[type="email"],
+#access input[type="password"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+#dialog {
+  overflow: auto;
+  max-height: 90dvh;
+}

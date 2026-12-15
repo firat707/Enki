@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>SSAT 2026 | Bilimsel Araştırma Değerlendirme Editörü</title>
+<meta name="description" content="Araştırma metninizi SSAT 2026 ile inceleyin. İddiaları kanıtlara bağlayın, yöntemsel sınırlılıkları belirleyin ve değerlendirme raporunu hazırlayın.">
+<link rel="icon" href="symbol.svg">
+<style>
+:root{color-scheme:light;--paper:#fff;--ink:#101010;--mute:#5d5f66;--soft:#f4f5f7;--line:#e1e3e8;
+--red:#dc242b;--blue:#1d4f91;--green:#1e7f3c;--night:#0e0f12;--nmute:#a3a6ae;--nline:#2a2c33;
+--bg:var(--paper);--panel:var(--soft);--mist:#eef3fa;--acc:var(--blue);
+--c1:var(--blue);--c2:#3c3f46;--c5:var(--red);
+--yes:var(--green);--no:var(--red);--ct:#8a5a00;
+--fd:"Inter Tight",Inter,"Helvetica Neue",Arial,sans-serif;--fm:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Inter,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--fd);font-weight:600;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(24px,3vw,30px);margin-bottom:14px}h3{font-size:18px}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.label{font-family:var(--fm);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.top{border-bottom:1px solid var(--line);background:var(--paper)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:flex;align-items:baseline;gap:10px;text-decoration:none}
+.brand b{font-family:var(--fd);font-size:22px;font-weight:700;letter-spacing:-.02em}.brand b span{color:var(--red)}
+.brand i{font-style:normal;font-family:var(--fm);font-size:12px;color:var(--mute)}
+.hero{padding:44px 0 36px;border-bottom:1px solid var(--line)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:900px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.prod{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px}
+.prod .mark{font-family:var(--fd);font-weight:700;font-size:28px;letter-spacing:-.03em}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--mute)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.lede{font-size:18px;margin:16px 0 0;max-width:62ch}
+.vals{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}
+.vals li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.vals li span{font-family:var(--fm);font-size:13px;color:var(--red);padding-top:2px}
+.offer{border:1px solid var(--ink);border-radius:14px;overflow:hidden}
+.offer .h{background:var(--night);color:#fff;padding:14px 18px;font-family:var(--fd);font-weight:600}
+dialog{border:1px solid var(--ink);border-radius:14px;padding:0;max-width:640px;width:calc(100% - 24px);color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:rgba(14,15,18,.55)}
+.warn{margin-top:22px;background:var(--paper);border:1px solid var(--line);border-inline-start:5px solid var(--red);padding:12px 14px;border-radius:8px;font-size:15px}
+section{padding:32px 0;border-bottom:1px solid var(--line)}
+.drop{border:1.5px dashed #b9bcc4;border-radius:14px;padding:28px;text-align:center;background:var(--soft);cursor:pointer}
+.drop.on{border-color:var(--blue);background:var(--mist)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+textarea,input[type=text],select{font:inherit;font-size:16px;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{min-height:120px;resize:vertical}
+button{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:var(--ink);color:#fff}
+button.pri{background:var(--ink);color:#fff}button.pri:hover:not(:disabled){background:var(--red);border-color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,.drop:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--mute);font-size:14px}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.item.sel{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--red)}
+.item b{font-weight:600}
+.foot{background:var(--night);color:#e9eaee;padding:36px 0 40px}
+.foot h2{color:#fff}.foot .basis{font-size:17px;max-width:75ch;margin:0 0 18px}
+.foot .ref{font-size:14px;color:var(--nmute)}.foot .ref p{margin:6px 0;padding-inline-start:2em;text-indent:-2em}
+.foot .note{font-size:13px;color:var(--nmute);max-width:80ch}
+.foot .sign{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:26px;padding-top:18px;border-top:1px solid var(--nline);font-size:14px;color:var(--nmute)}
+.foot .sign b{font-family:var(--fd);color:#fff;font-size:18px}.foot .sign b span{color:var(--red)}
+.foot a{color:#fff}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.acct{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.acct .muted{font-size:14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{min-height:36px;padding:4px 14px}
+.tabs button.on{background:var(--ink);color:#fff}
+</style>
+<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="demo.css?v=5">
+<script src="config.js?v=5"></script>
+<script src="assets/supabase.js"></script>
+<script type="module" src="demo.js?v=5"></script>
+<script type="module" src="app.js?v=5"></script>
+</head>
+<body>
+<div class="top"><div class="wrap">
+<a class="brand" href="https://mitranlil.tr/"><b>MitrÆnlil AI</b><i>Akıllı kurumlara doğru.</i></a>
+<span class="pill"><span class="dot"></span>SSAT 2026 · Bilimsel Araştırma Değerlendirme Editörü</span>
+<span class="acct" id="acct"></span>
+</div></div>
+<header class="hero"><div class="wrap hgrid">
+<div>
+<div class="prod"><span class="mark">SSAT 2026</span><span class="pill">Bir MitrÆnlil ürünü</span></div>
+<h1>Bilimsel Araştırma Değerlendirme Editörü</h1>
+<p class="lede">SSAT, araştırmanızdaki iddiaları kaynak metinle karşılaştırır. Hangi sonuçların kanıtla desteklendiğini, nerede ek bilgi gerektiğini ve hangi ifadeleri daraltabileceğinizi gösterir.</p>
+<ul class="vals">
+<li><span>01</span><div><b>Araştırma desenini belirleyin.</b> SSAT nitel, nicel veya karma yöntem desenini metindeki ipuçlarıyla önerir.</div></li>
+<li><span>02</span><div><b>Kanıtı inceleyin.</b> 54 ölçütten çalışmanıza uygun olanları kullanın. İddianızı destekleyen veya onunla çelişen bölümleri işaretleyin.</div></li>
+<li><span>03</span><div><b>Kararları karşılaştırın.</b> İki değerlendiriciyle çalışırken yüzde uyumu ve Cohen κ katsayısını inceleyip uzlaşıyı kaydedin.</div></li>
+<li><span>04</span><div><b>Sonucu düzeltin.</b> Her iddiayı gerekçesi, kaynak konumu ve yeni ifadesiyle raporlayın.</div></li>
+</ul></div>
+<aside class="offer" id="demo" aria-label="SSAT örnek incelemesi">
+<div class="h"><span>SSAT nasıl çalışır?</span><button id="play" aria-label="Canlandırmayı duraklat">Ⅱ</button></div>
+<div class="demo-in">
+<div id="phase" class="label">01 / 04 · İddia</div>
+<div id="sentence">“Tüm öğrencilerin %80’i memnun.”</div>
+<svg id="dots" viewBox="0 0 380 152" aria-label="Her nokta 10 öğrenciyi temsil eder." role="img"></svg>
+<div id="caption">1.000 öğrenciye davet gönderildi. Hepsi soruyu yanıtladı mı?</div>
+<div class="demo-nav"><div id="steps" role="group" aria-label="Canlandırma adımları"></div><button class="plain" data-do="sample:0">Örneği incele →</button></div>
+</div></aside>
+</div>
+<div class="wrap"><div class="warn"><b>Bilimsel karar araştırmacıya aittir.</b> SSAT, kontrol gerektiren ifadeleri ve olası kanıtları gösterir. Her yorumu kaynağıyla doğrulayın. Bir bilginin raporlanmamış olması, yöntemin uygulanmadığını göstermez.</div></div>
+</header>
+<main>
+<section id="ekle"><div class="wrap">
+<h2>Çalışma ekle</h2>
+<div class="grid2">
+<div>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="Dosya seç veya bırak">
+<h3>PDF, DOCX veya TXT dosyalarını buraya bırakın</h3>
+<p class="muted" style="margin:6px 0 0">veya tıklayarak seçin. Birden çok dosya eklenebilir. Metin tarayıcı içinde çıkarılır. Dosya başına en fazla 20 MB.</p>
+</div>
+<input type="file" id="file" accept="application/pdf,.pdf,.txt,.docx" multiple hidden>
+<p class="muted" id="pdfstate"></p>
+</div>
+<div>
+<label for="pname" class="muted">Çalışma adı (ör. Unwin vd., 2021)</label>
+<input type="text" id="pname" autocomplete="off">
+<label for="pabs" class="muted" style="display:block;margin-top:8px">Özet veya çalışma metni</label>
+<textarea id="pabs" placeholder="Özet ekleyin veya dosya yüklemeden incelemek için metni buraya yapıştırın."></textarea>
+<p class="muted" style="margin:6px 0 0">Ad ve özet, ardından eklenen dosyaya bağlanır.</p>
+</div>
+</div>
+<div class="row" style="margin-top:18px">
+<button class="pri" id="assess">SSAT ile değerlendir</button>
+<button data-do="library">Çalışmalarım (<span id="count">0</span>)</button>
+<button data-do="guide">Kılavuz</button>
+<button data-do="privacy" class="plain">Veri ve gizlilik</button></div>
+<p class="muted" id="stateHome" role="status">Yerel incelemede metin cihazınızda kalır. Dosya veya metin ekleyerek başlayabilirsiniz.</p>
+<div class="list" id="list"></div>
+<div class="row muted" id="examples" style="margin-top:18px">SSAT örnekleri
+<button class="plain" data-do="sample:0">Öğrenci memnuniyeti</button>
+<button class="plain" data-do="sample:1">Akran desteği ve başarı</button>
+<button class="plain" data-do="sample:2">Uzak eğitim deneyimleri</button></div>
+<div id="records"></div>
+</div></section>
+
+<section id="ssat" hidden><div class="wrap" id="view"></div></section>
+</main>
+<footer class="foot"><div class="wrap">
+<h2>Bilimsel temel</h2>
+<p class="basis"><a href="SSAT-2026.pdf?v=5" target="_blank" rel="noopener"><b>SSAT 2026 White Paper</b> ↗</a></p>
+<p class="basis">Scientific Study Appraisal Tool · 9 modül, 12 boyut ve 54 ölçüt. Teknik belgede değerlendirme ilkeleri, kanıt bağlama kuralları, örnek incelemeler ve yöntem kaynakları yer alır.</p>
+<p class="note">Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu · <a href="https://orcid.org/0000-0001-8707-5918">ORCID 0000-0001-8707-5918</a> · <a href="mailto:mfirat@anadolu.edu.tr">mfirat@anadolu.edu.tr</a></p>
+<p class="note">SSAT 2026’nın geçerliği ve güvenirliği ampirik olarak sınanmadı.</p>
+<div class="sign"><span><b>SSAT 2026</b>, bir MitrÆnlil ürünüdür.</span><span>© 2026 Mitranlil Yapay Zekâ Entegrasyon Çözümleri A.Ş. · <a href="https://mitranlil.tr/">mitranlil.tr</a></span></div>
+</div></footer>
+<div id="ssatDialogs"><dialog id="dialog"></dialog><div id="ssatToast" hidden role="status"></div></div>
+</body></html>

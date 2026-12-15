@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enki · Yapay zekâ kurulumu</title>
+<style>body{font:16px/1.6 Arial,sans-serif;max-width:740px;margin:auto;padding:24px;color:#101010}button{cursor:pointer;border:0;background:#101010;color:white;font-weight:bold;padding:14px 20px;border-radius:32px}textarea{box-sizing:border-box;display:block;width:100%;border:1px solid #bbb;background:#f4f5f7;white-space:pre;height:250px;padding:12px;margin:16px 0}a{color:#1d4f91}h1{line-height:1.1}code{overflow-wrap:anywhere}</style></head>
+<body><a href="./">Enki</a><h1>Enki için MMAT 2018 işlevi</h1>
+<p>Mevcut Supabase projesi, hesaplar, veritabanı ve <code>GROQ_API_KEY</code> kullanılacak. Yeni SQL veya anahtar gerekmiyor.</p>
+<ol><li><a href="https://supabase.com/dashboard/project/ewobqlntkgncmnvwejsf/functions" target="_blank" rel="noopener">Supabase Edge Functions</a> sayfasında <b>Deploy a new function → Via Editor</b> seçin.</li>
+<li>Yeni işleve <code>enki-mmat</code> adını verin. Aşağıdaki kodla <code>index.ts</code> içeriğini değiştirip <b>Deploy</b> düğmesine basın. Yedekteki uygulamanın işlevini koruyun.</li>
+<li>Yalnız <code>enki-mmat</code> için <b>Verify JWT with legacy secret</b> ayarını kapatın. Kod her isteğin oturumunu Supabase Auth ile doğrular.</li></ol>
+<button id="copy" disabled>İşlev kodunu kopyala</button> <span role="status" id="status"></span>
+<textarea id="code" readonly spellcheck="false" aria-label="Enki işlev kodu"></textarea>
+<a href="supabase/functions/enki-mmat/index.ts" download>index.ts dosyasını indir</a>
+<script>
+const area=document.querySelector('#code'),b=document.querySelector('#copy'),out=document.querySelector('#status')
+fetch('supabase/functions/enki-mmat/index.ts').then(async r=>{const code=await r.text();if(!r.ok||!code.startsWith('// Enki'))throw Error();area.value=code;b.disabled=false}).catch(()=>out.textContent='Dosyayı indirme bağlantısını kullanın.')
+b.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);out.textContent='Kopyalandı.'}catch{area.select();out.textContent='Ctrl+C veya ⌘C ile kopyalayın.'}}
+</script></body></html>
