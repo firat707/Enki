@@ -1,4 +1,16 @@
 import {
+  localReading,
+  types,
+  statuses,
+  verdicts,
+  domains,
+  blank,
+  detectType,
+  analyse,
+  assessment,
+  reviewText,
+} from "./publication.js";
+import {
   checks,
   agreement,
   paths,
@@ -63,6 +75,7 @@ let d = demo(),
 const roleName = () =>
   paths[d.path][0] + (d.path === "mixed" ? " · " + paths[d.quant][0] : "");
 function popup(title, body) {
+  dlg.classList.remove("wide");
   dlg.innerHTML = `<div class="flex dhead"><h2 id="title">${esc(title)}</h2>${btn("close", "×", "", "aria-label='Kapat'")}</div><div class="content stack">${body}<div id="error" role="alert" hidden></div></div>`;
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
@@ -88,6 +101,9 @@ const okReplace = () =>
   );
 function use(doc, source = [], changed = false) {
   d = doc;
+  detected = null;
+  pubMode = "peer";
+  pubIndex = d.demo ? 9 : 0;
   dirty = changed;
   active = d.demo ? "3.4" : "";
   parts = source;
@@ -184,10 +200,12 @@ function render() {
         "MMAT kapsamı dışında",
         "main",
       );
+  const findings = parts.length ? dossier().alerts : [];
   main.innerHTML = `<div class="flex"><div><h1>Analitik puan tablosu</h1><div class="row sub">${d.demo ? '<span class="pill">Kurgusal örnek</span>' : ""}<b>${esc(d.title)}</b></div></div>
- <div class="actions">${btn("export", "Rapor ve kayıt", "outline")}${btn("new", "＋ Yeni değerlendirme", "primary")}</div></div>
+ <div class="actions">${btn("pub", "Yayın incelemesi", "outline")}${btn("export", "Rapor ve kayıt", "outline")}${btn("new", "＋ Yeni değerlendirme", "primary")}</div></div>
  <div class="flex sub"><span>${esc(roleName())} ${btn("change", "Düzenle", "link")}</span><div class="actions">${parts.length ? btn("source", "Kaynak metin", "link") : ""}${btn("compare", "İkinci görüş", "link")}${btn("score", "Puanlama nasıl çalışır?", "link")}</div></div>
  ${d.focus ? `<p class="small"><b>İncelenen soru</b> · ${esc(d.focus)}</p>` : ""}
+ ${findings.length ? `<div class="signals flex inset"><span><b>Yayın incelemesi</b> · ${findings.length} kontrol noktası · ${esc(findings[0].title)}</span>${btn("inspect", "Kanıtı incele", "link")}</div>` : ""}
  <section class="cards" aria-label="Değerlendirme özeti">
  ${first}
  ${card("score", "Karar kapsamı", pct(t.coverage), r.gate ? "Önce uygunluğu kontrol edin" : t.k + " / " + t.d + " ölçütte evet veya hayır")}
@@ -329,7 +347,7 @@ function start(change) {
   popup(
     "Yeni değerlendirme",
     `
- <p>Bir makale ekleyin veya boş formla başlayın. Dosya bu tarayıcıda işlenir.</p>
+ <p>Tez, makale, bildiri veya araştırma raporu ekleyin veya boş formla başlayın. Dosya bu tarayıcıda işlenir.</p>
  <label class="drop" id="drop">PDF, DOCX veya TXT ekleyin · En fazla 20 MB<input id="upload" type="file" accept=".pdf,.docx,.txt"></label>
  <label>Ya da araştırma metnini yapıştırın<textarea id="paste" rows="4" maxlength="1200000" placeholder="Amaç, yöntem ve bulgular…"></textarea></label>
  <div id="progress" role="status" class="small"></div>
@@ -384,7 +402,10 @@ async function fileDoc(file) {
   if (!file || file.size > 3000000)
     throw Error("3 MB altında bir SSAT kayıt dosyası seçin.");
   try {
-    return restore(JSON.parse(await file.text()));
+    const raw = JSON.parse(await file.text());
+    const restored = restore(raw);
+    if (raw.pub) restored.pub = blank(raw.pub);
+    return restored;
   } catch {
     throw Error("Kayıt okunamadı. SSAT 2027 JSON dosyasını kontrol edin.");
   }
@@ -400,6 +421,7 @@ function choose() {
   popup(
     p.change ? "Değerlendirme kapsamı" : "Araştırmayı tanımlayın",
     `
+ <label>Yayın türü · Öneriyi kontrol edin<select id="doctype">${["Belirtilmedi", ...types].map((t, i) => `<option value="${i}" ${(p.change ? types.indexOf(d.pub?.type) : detectType(p.source)) === i - 1 ? "selected" : ""}>${t}</option>`).join("")}</select></label>
  <label>Başlık<input id="name" maxlength="240" value="${esc(p.title)}" placeholder="Araştırmanın kısa adı"></label>
  <label>İncelenen soru veya sonuç<input id="focus" maxlength="400" value="${esc(p.focus)}" placeholder="Örneğin altıncı ayda okuma başarısındaki değişim"></label>
  ${sm("Farklı sonuçlar için ayrı değerlendirme yapın. Deseni, araştırma sorusu ve yöntem bölümünden belirleyin.")}
@@ -467,13 +489,15 @@ function begin() {
       Object.entries(d.rows).filter(([k]) => ids.includes(k)),
     );
   } else if (
-    p.change && Object.keys(d.rows).length
+    p.change && (Object.keys(d.rows).length || d.pub)
       ? !confirm(
           "Yeni desen veya soru için yanıtlar temizlenecek. Devam edilsin mi?",
         )
       : !okReplace()
   )
     return;
+  next.pub = blank(keep ? d.pub : null);
+  next.pub.type = types[+$("#doctype").value - 1] || "";
   use(next, p.source, true);
 }
 function source() {
@@ -643,7 +667,10 @@ function exportPanel() {
  ${r.gate ? '<div class="note">Uygunluk incelemesi tamamlanmadı. Raporda yalnızca uygunluk bilgileri yer alır.</div>' : ""}
  ${btn("print", "Yazdır veya PDF olarak kaydet", "primary")}
  ${btn("csv", "Ölçütleri ve yanıtları indir · CSV", "outline")}
- ${btn("save", "Daha sonra devam etmek için kaydet · JSON", "outline")}
+ ${btn("pub", "Yayın incelemesi ve hakem raporu", "outline")}
+ ${btn("save", "Özel çalışma kaydı · JSON", "outline")}
+ ${d.pub?.reason || d.pub?.verdict ? '<p class="note">Özel kayıt gizli editör notlarını içerir. Yazara göndermeyin.</p>' : ""}
+ ${btn("share", "Editör alanları çıkarılmış kayıt · JSON", "outline")}
  ${sm("JSON dosyası, yanıtları, seçtiğiniz alıntıları ve notları içerir. Yüklenen tam metin eklenmez. Kayıt dosyasını Yeni değerlendirme bölümünden açabilirsiniz. Örnek üzerinde yapılan değişiklikler örnek olarak kalır. Paylaşmadan önce kişisel bilgileri kontrol edin.")}`,
   );
 }
@@ -653,7 +680,7 @@ function printReport(open = true) {
   document.querySelector(".print")?.remove();
   const p = document.createElement("article");
   p.className = "print";
-  p.innerHTML = `<b>SSAT 2027 · ${d.demo ? "Kurgusal örnek · " : ""}Geliştirme sürümü 1.0</b><h1>${esc(d.title)}</h1>
+  p.innerHTML = `<b>SSAT 2027 · ${d.demo ? "Kurgusal örnek · " : ""}Geliştirme sürümü 1.1</b><h1>${esc(d.title)}</h1>
  <p>${esc(roleName())} · ${esc(d.focus)}</p>
  <p>MMAT özeti ${r.score === null ? "—" : r.score + "/5"} · Karar kapsamı ${pct(r.totals.coverage)} · ${r.critical.length} öncelikli sorun · ${unresolved()} gerekçesiz yanıt</p>
  ${r.gate ? "Uygunluk sorularında iki Evet bulunmadığı için puan hesaplanmadı." : ""}
@@ -707,9 +734,257 @@ function compare() {
     }
   };
 }
+let pubIndex = 9,
+  pubMode = "peer",
+  detected = null;
+function dossier() {
+  if (!d.pub) d.pub = blank({ type: d.demo ? "Makale" : "" });
+  if (!detected) detected = analyse(d, parts);
+  return detected;
+}
+function pubPanel() {
+  const scan = dossier(),
+    a = d.pub,
+    i = pubIndex,
+    x = a.items[i],
+    def = domains[i],
+    seg = scan.candidates[i],
+    issues = scan.alerts.filter((z) => z.i === i),
+    { grouped, r } = assessment(d);
+  const select = (name, options, val) =>
+    `<select id="${name}">${options.map((t, k) => `<option value="${k}" ${k === val ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  const field = (k, title, root = false) =>
+    `<label>${title}<textarea id="pub-${k}" rows="3" maxlength="${k === "e" ? 1200 : 2500}">${esc((root ? a : x)[k])}</textarea></label>`;
+  const pane = `<div class="pubnav row">${Object.entries({
+    peer: "Hakem",
+    author: "Araştırmacı",
+    editor: "Editör",
+  })
+    .map(([k, v]) => btn("role:" + k, v, k === pubMode ? "primary" : "outline"))
+    .join("")}</div>
+ <div class="small">${esc(d.title)} · ${esc(roleName())} · ${d.demo ? "Kurgusal örnek" : parts.length ? "Yerel inceleme" : "Kaynak metin yüklü değil"}</div>
+ <div class="pubmeta"><label>Yayın türü${select("pubtype", ["Seçin", ...types], 1 + types.indexOf(a.type))}</label><label>Sürüm<input id="pubver" value="${esc(a.version)}" maxlength="50"></label></div>
+ <div class="small">Görünümler aynı sekmede çalışır. Yetkilendirme sağlamaz. İşaretlenen pasajları ve bağlamlarını kontrol edin.</div>
+ <div class="flex"><b>${scan.alerts.length} otomatik uyarı · <span id="pubcount"></span></b>${btn("revision", "Önceki kayıtla karşılaştır", "link")}</div>
+ ${scan.alerts.length ? `<div class="row">${scan.alerts.map((z) => btn("area:" + z.i, z.title, "U")).join("")}</div>` : ""}
+ <div class="pubgrid"><div class="publist">${domains.map(([t], j) => `<button data-act="area:${j}" class="${j === i ? "selected" : ""}"><span>${j + 1}. ${t}</span><small id="stag${j}"></small></button>`).join("")}</div>
+ <div class="stack reviewBody"><h3>${i + 1}. ${def[0]}</h3><p>${def[1]}</p>
+ ${issues.map((z) => `<div class="note"><b>Kontrol edin · ${z.title}</b><p>${esc(z.why)}</p><div class="excerpt">${esc(z.p.text)} · ${d.demo ? "Örnek bölüm" : "s. / bölüm"} ${z.p.page}</div><p>${esc(z.fix)}</p></div>`).join("")}
+ ${grouped[i].flags.length ? `<div><b>Yöntem tablosundan</b><div class="row">${grouped[i].flags.map((it) => btn("pair:" + it.id, it.id + " · " + labels[d.rows[it.id].a], d.rows[it.id].a)).join("")}</div></div>` : ""}
+ ${seg.length ? `<details open><summary>İlgili olabilecek pasajlar · ${seg.length}</summary>${seg.map((z, k) => `<div class="excerpt sep">${esc(z.text)}<div class="flex">${sm("Sayfa / bölüm " + z.page)}${btn("cite:" + k, "Dayanak olarak ekle", "link")}</div></div>`).join("")}</details>` : sm("Otomatik eşleşme bulunamadı. Bu durum konunun yayında eksik olduğunu göstermez.")}
+ ${seg.length && globalThis.LanguageModel?.availability ? `<div>${btn("model", "Bu pasajları cihazdaki modelle incele", "outline")}<div id="localResult" class="small" role="status">Yalnızca bu boyutta gösterilen pasajlar kullanılır. Türkçe modelin önceden kurulu olması gerekir.</div></div>` : ""}
+ ${field("e", "Metinden dayanak veya konum")}
+ <label>İnsan değerlendirmesi${select("verdictDomain", statuses, x.s)}</label>
+ ${field("n", "Gerekçe")}${field("fix", "İstenen değişiklik veya öneri")}
+ ${pubMode === "author" ? field("reply", "Yazar yanıtı ve değişikliğin yeri") : ""}
+ ${i === 10 ? field("literature", "Alanyazın kontrolü · Arama tarihi, sorgu ve benzer çalışmaların DOI bilgileri", true) : ""}
+ <div class="flex">${btn("area:" + ((i + 11) % 12), "← Önceki", "outline")}${btn("area:" + ((i + 1) % 12), "Sonraki →", "outline")}</div>
+ </div></div>
+ ${field("overall", "Yazarla paylaşılabilir genel değerlendirme", true)}
+ ${pubMode === "editor" ? `<div class="note stack"><b>Editöre özel</b><p>Yayın kararını editör verir. Uygulama puanlardan karar üretmez. Editör notları özel JSON kaydında ve editör raporunda görünür.</p><label>Karar${select("editorVerdict", verdicts, a.verdict)}</label>${field("reason", "Gizli gerekçe", true)}${r.gate || r.totals.B || r.totals.U ? sm("İncelemede henüz kesinleşmeyen ölçütler var.") : ""}</div>` : ""}
+ <div class="flex">${btn("pubpreview", { peer: "Hakem raporunu", author: "Düzeltme planını", editor: "Gizli editör raporunu" }[pubMode] + " önizle", "primary")}${btn("export", "Rapor ve kayıt", "outline")}</div>`;
+  popup("Yayın incelemesi", pane);
+  dlg.classList.add("wide");
+  function redraw() {
+    $("#pubcount").textContent =
+      a.items.filter((v) => v.s && v.n.trim()).length + "/12 gerekçeli görüş";
+    a.items.forEach((v, j) => {
+      const tag = $("#stag" + j);
+      tag.textContent =
+        statuses[v.s] + (v.s && !v.n.trim() ? " · Gerekçe eksik" : "");
+      tag.className = ["", "Y", "N", "U", "X"][v.s];
+    });
+  }
+  redraw();
+  for (const k of [
+    "n",
+    "e",
+    "fix",
+    "reply",
+    "overall",
+    "literature",
+    "reason",
+  ]) {
+    const el = $("#pub-" + k);
+    if (el)
+      el.oninput = () => {
+        (Object.hasOwn(x, k) ? x : a)[k] = el.value;
+        dirty = true;
+        redraw();
+      };
+  }
+  $("#verdictDomain").onchange = (e) => {
+    x.s = +e.target.value;
+    dirty = true;
+    redraw();
+  };
+  $("#pubtype").onchange = (e) => {
+    a.type = types[+e.target.value - 1] || "";
+    dirty = true;
+  };
+  $("#pubver").oninput = (e) => {
+    a.version = e.target.value;
+    dirty = true;
+  };
+  if ($("#editorVerdict"))
+    $("#editorVerdict").onchange = (e) => {
+      a.verdict = +e.target.value;
+      dirty = true;
+    };
+}
+function revision() {
+  popup(
+    "Önceki kayıtla karşılaştır",
+    `<p>Aynı çalışmanın önceki SSAT JSON kaydını seçin. Değişen kararlar ve inceleme notları gösterilir. Karşılaştırma, değişikliğin makaleye işlendiğini kanıtlamaz.</p><label>Önceki inceleme<input id="previous" type="file" accept=".json"></label><div id="delta" class="stack"></div>${btn("pub", "İncelemeye dön", "outline")}`,
+  );
+  $("#previous").onchange = async (e) => {
+    try {
+      const o = await fileDoc(e.target.files[0]);
+      if (!$("#delta")) return;
+      if (
+        ["title", "focus", "path", "quant", "demo", "db", "scale", "ai"].some(
+          (k) => (o[k] || "") !== (d[k] || ""),
+        )
+      )
+        throw Error(
+          "Başlık, soru veya kapsam farklı. Aynı araştırmanın kaydını seçin.",
+        );
+      const a = blank(o.pub),
+        b = blank(d.pub),
+        items = [];
+      const block = (t, old, now) =>
+        `<div class="sep"><b>${esc(t)}</b><p>Önce · ${esc(old || "—")}</p><p>Şimdi · ${esc(now || "—")}</p></div>`;
+      for (const [i, x] of b.items.entries()) {
+        const y = a.items[i];
+        const format = (v) =>
+          [statuses[v.s], v.e, v.n, v.fix, v.reply].filter(Boolean).join(" · ");
+        if (format(x) !== format(y))
+          items.push(block(domains[i][0], format(y), format(x)));
+      }
+      for (const key of ["overall", "literature"])
+        if (a[key] !== b[key])
+          items.push(
+            block(
+              key === "overall" ? "Genel görüş" : "Alanyazın",
+              a[key],
+              b[key],
+            ),
+          );
+      const f = (v) =>
+        [labels[v?.a || "B"], v?.note, v?.quote].filter(Boolean).join(" · ");
+      for (const it of route(d, true).flatMap((v) => v.items)) {
+        if (f(d.rows[it.id]) !== f(o.rows[it.id]))
+          items.push(
+            block(it.id + " · " + it.q, f(o.rows[it.id]), f(d.rows[it.id])),
+          );
+      }
+      $("#delta").innerHTML =
+        `<b>Sürüm ${esc(a.version)} → ${esc(b.version)} · ${items.length} değişiklik</b>` +
+        items.join("");
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+}
+function previewPublication() {
+  const txt = reviewText(d, pubMode, dossier());
+  popup(
+    "Rapor taslağı",
+    `<p>${pubMode === "editor" ? "Gizli editör raporu. Yazarla paylaşmayın." : "Bu taslak özel editör alanlarını içermez. Paylaşmadan önce alıntı ve notları kontrol edin."}</p><div class="excerpt pubtext">${esc(txt)}</div><div class="flex">${btn("pub", "İncelemeye dön", "outline")}${btn("pubtxt", "Metin indir", "outline")}${btn("pubprint", "Yazdır / PDF", "primary")}</div>`,
+  );
+}
+
 async function action(cmd) {
   const [a, k] = cmd.split(":");
   switch (a) {
+    case "inspect":
+      pubIndex = dossier().alerts[0].i;
+      pubPanel();
+      break;
+    case "pub":
+      pubPanel();
+      break;
+    case "model": {
+      const el = $("#localResult"),
+        control = $('[data-act="model"]');
+      control.disabled = true;
+      el.textContent = "Cihazdaki Türkçe dil modeli kontrol ediliyor…";
+      try {
+        const result = await localReading(
+          pubIndex,
+          dossier().candidates[pubIndex],
+        );
+        el.innerHTML = `<div class="info"><b>Yapay zekâ taslağı · İnsan kontrolü gerekli</b><p>${esc(result.comment)}</p><div class="excerpt">“${esc(result.quote)}” · s. / bölüm ${result.page}</div><p>Alıntı görünen pasajlarda doğrulandı. Yorumun doğruluğunu kaynakla karşılaştırın. Taslak otomatik kaydedilmez.</p></div>`;
+      } catch (e) {
+        el.textContent =
+          "Cihazda Türkçe desteği hazır değil veya yanıt doğrulanamadı. Otomatik karar verilmedi.";
+      } finally {
+        control.disabled = false;
+      }
+      break;
+    }
+    case "role":
+      pubMode = k;
+      pubPanel();
+      break;
+    case "area":
+      pubIndex = +k;
+      pubPanel();
+      if (innerWidth < 740) $(".reviewBody").scrollIntoView({ block: "start" });
+      break;
+    case "cite": {
+      const z = dossier().candidates[pubIndex][+k],
+        f = $("#pub-e");
+      const val = (
+        f.value +
+        "\n[" +
+        (d.demo ? "Örnek bölüm " : "s. / bölüm ") +
+        z.page +
+        "] " +
+        z.text
+      ).trim();
+      if (val.length > 1200) return notify("Dayanak 1.200 karakteri aşamaz.");
+      f.value = val;
+      f.dispatchEvent(new Event("input"));
+      f.focus();
+      break;
+    }
+    case "revision":
+      revision();
+      break;
+    case "pubpreview":
+      previewPublication();
+      break;
+    case "pubtxt":
+      download(
+        pubMode + ".txt",
+        reviewText(d, pubMode, dossier()),
+        "text/plain;charset=utf-8",
+      );
+      break;
+    case "pubprint": {
+      const el = document.createElement("article");
+      el.className = "print pubtext";
+      el.textContent = reviewText(d, pubMode, dossier());
+      dlg.close();
+      document.body.append(el);
+      window.print();
+      break;
+    }
+    case "share": {
+      const copy = structuredClone(d);
+      if (copy.pub) {
+        delete copy.pub.reason;
+        delete copy.pub.verdict;
+      }
+      download(
+        "paylasim.json",
+        JSON.stringify(copy, null, 2),
+        "application/json",
+      );
+      break;
+    }
+
     case "close":
       dlg.close();
       break;
@@ -816,7 +1091,7 @@ async function action(cmd) {
     case "privacy":
       popup(
         "Gizlilik",
-        `<p>Dosya, çözümleme ve kararlar bu sekmede işlenir. Değerlendirme verileri sunucuya gönderilmez. Metin araması yerel sözcük eşleşmesine dayanır. Bulut tabanlı yapay zekâ kullanılmaz.</p><p>Yenilerseniz oturum kaybolur. Çalışmanızı JSON olarak indirebilirsiniz. Rapor ve kayıtlarınız hassas alıntılar içerebilir.</p>`,
+        `<p>Dosya, çözümleme ve kararlar bu sekmede işlenir. Değerlendirme verileri sunucuya gönderilmez. Metin araması yerel sözcük eşleşmesine dayanır. Bulut tabanlı yapay zekâ kullanılmaz. Uyumlu tarayıcılarda, isterseniz seçili pasajları cihazdaki Türkçe dil modeline inceletebilirsiniz. Özel JSON kaydını gizli tutun.</p><p>Yenilerseniz oturum kaybolur. Çalışmanızı JSON olarak indirebilirsiniz. Rapor ve kayıtlarınız hassas alıntılar içerebilir.</p>`,
       );
       break;
     case "compare":
@@ -927,6 +1202,7 @@ window.addEventListener("afterprint", () =>
 render();
 
 const deepLinks = {
+  "#inceleme": "pub",
   "#yontem": "method",
   "#olcutler": "bank",
   "#yeni": "new",

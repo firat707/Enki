@@ -861,3 +861,82 @@ footer button {
 svg {
   vertical-align: middle;
 }
+button[data-act="pub"] {
+  color: var(--blue);
+  background: #eef5ff;
+  border-color: #b9d0ee;
+}
+dialog.wide {
+  width: min(1020px, 96vw);
+}
+.pubgrid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.publist {
+  display: grid;
+  gap: 5px;
+}
+.publist button {
+  display: grid;
+  text-align: left;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+}
+.publist small {
+  justify-self: start;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.publist .selected {
+  border-color: var(--blue);
+  background: #eff6ff;
+}
+.pubmeta {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 10px;
+}
+.pubgrid label textarea,
+.wide select,
+#doctype {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px;
+  background: white;
+  color: var(--ink);
+  font:
+    400 14px/1.5 Inter,
+    Arial,
+    sans-serif;
+  border: 1px solid #cfd5dd;
+  border-radius: 8px;
+}
+.pubtext {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.reviewBody {
+  scroll-margin-top: 80px;
+}
+.reviewBody .note p {
+  margin: 8px 0;
+}
+@media (max-width: 740px) {
+  .pubgrid {
+    grid-template-columns: 1fr;
+  }
+  .publist {
+    grid-template-columns: 1fr 1fr;
+  }
+  .publist button {
+    font-size: 12px;
+  }
+}
