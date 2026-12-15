@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<title>SSAT 2026 | Bilimsel Araştırma Değerlendirme Editörü</title>
-<meta name="description" content="Araştırma metninizi SSAT 2026 ile inceleyin. İddiaları kanıtlara bağlayın, yöntemsel sınırlılıkları belirleyin ve değerlendirme raporunu hazırlayın.">
-<link rel="icon" href="symbol.svg">
+<title>Enki | Karma Yöntem Değerlendirme Editörü</title>
+<meta name="description" content="MMAT 2018 ile nitel, nicel ve karma yöntem araştırmalarını değerlendirin. Enki, her ölçüt için yapay zekâ yanıtını, gerekçeyi ve kaynak alıntısını gösterir.">
+<link rel="icon" href="enki.svg">
 <style>
 :root{color-scheme:light;--paper:#fff;--ink:#101010;--mute:#5d5f66;--soft:#f4f5f7;--line:#e1e3e8;
 --red:#dc242b;--blue:#1d4f91;--green:#1e7f3c;--night:#0e0f12;--nmute:#a3a6ae;--nline:#2a2c33;
@@ -75,85 +75,48 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .tabs button{min-height:36px;padding:4px 14px}
 .tabs button.on{background:var(--ink);color:#fff}
 </style>
-<link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="demo.css?v=5">
-<script src="config.js?v=5"></script>
+<link rel="stylesheet" href="style.css?enki=1">
+<script src="config.js?enki=1"></script>
 <script src="assets/supabase.js"></script>
-<script type="module" src="demo.js?v=5"></script>
-<script type="module" src="app.js?v=5"></script>
-</head>
+<script type="module" src="app.js?enki=1"></script></head>
 <body>
 <div class="top"><div class="wrap">
-<a class="brand" href="https://mitranlil.tr/"><b>MitrÆnlil AI</b><i>Akıllı kurumlara doğru.</i></a>
-<span class="pill"><span class="dot"></span>SSAT 2026 · Bilimsel Araştırma Değerlendirme Editörü</span>
-<span class="acct" id="acct"></span>
-</div></div>
-<header class="hero"><div class="wrap hgrid">
-<div>
-<div class="prod"><span class="mark">SSAT 2026</span><span class="pill">Bir MitrÆnlil ürünü</span></div>
-<h1>Bilimsel Araştırma Değerlendirme Editörü</h1>
-<p class="lede">SSAT, araştırmanızdaki iddiaları kaynak metinle karşılaştırır. Hangi sonuçların kanıtla desteklendiğini, nerede ek bilgi gerektiğini ve hangi ifadeleri daraltabileceğinizi gösterir.</p>
-<ul class="vals">
-<li><span>01</span><div><b>Araştırma desenini belirleyin.</b> SSAT nitel, nicel veya karma yöntem desenini metindeki ipuçlarıyla önerir.</div></li>
-<li><span>02</span><div><b>Kanıtı inceleyin.</b> 54 ölçütten çalışmanıza uygun olanları kullanın. İddianızı destekleyen veya onunla çelişen bölümleri işaretleyin.</div></li>
-<li><span>03</span><div><b>Kararları karşılaştırın.</b> İki değerlendiriciyle çalışırken yüzde uyumu ve Cohen κ katsayısını inceleyip uzlaşıyı kaydedin.</div></li>
-<li><span>04</span><div><b>Sonucu düzeltin.</b> Her iddiayı gerekçesi, kaynak konumu ve yeni ifadesiyle raporlayın.</div></li>
-</ul></div>
-<aside class="offer" id="demo" aria-label="SSAT örnek incelemesi">
-<div class="h"><span>SSAT nasıl çalışır?</span><button id="play" aria-label="Canlandırmayı duraklat">Ⅱ</button></div>
-<div class="demo-in">
-<div id="phase" class="label">01 / 04 · İddia</div>
-<div id="sentence">“Tüm öğrencilerin %80’i memnun.”</div>
-<svg id="dots" viewBox="0 0 380 152" aria-label="Her nokta 10 öğrenciyi temsil eder." role="img"></svg>
-<div id="caption">1.000 öğrenciye davet gönderildi. Hepsi soruyu yanıtladı mı?</div>
-<div class="demo-nav"><div id="steps" role="group" aria-label="Canlandırma adımları"></div><button class="plain" data-do="sample:0">Örneği incele →</button></div>
-</div></aside>
-</div>
-<div class="wrap"><div class="warn"><b>Bilimsel karar araştırmacıya aittir.</b> SSAT, kontrol gerektiren ifadeleri ve olası kanıtları gösterir. Her yorumu kaynağıyla doğrulayın. Bir bilginin raporlanmamış olması, yöntemin uygulanmadığını göstermez.</div></div>
-</header>
+<a class="brand" href="https://mitranlil.tr/"><b>Mitr<span>Æ</span>nlil AI</b><i>Akıllı kurumlara doğru.</i></a>
+<a class="pill" href="./" id="brand"><span class="dot"></span> Enki · MMAT 2018</a>
+<span id="acct" class="acct"></span></div></div>
 <main>
-<section id="ekle"><div class="wrap">
-<h2>Çalışma ekle</h2>
-<div class="grid2">
-<div>
-<div class="drop" id="drop" tabindex="0" role="button" aria-label="Dosya seç veya bırak">
-<h3>PDF, DOCX veya TXT dosyalarını buraya bırakın</h3>
-<p class="muted" style="margin:6px 0 0">veya tıklayarak seçin. Birden çok dosya eklenebilir. Metin tarayıcı içinde çıkarılır. Dosya başına en fazla 20 MB.</p>
+<header id="home" class="hero"><div class="wrap hgrid"><div>
+<div class="prod"><span class="mark">Enki</span><span class="pill">Bir MitrÆnlil ürünü</span></div>
+<h1>Karma Yöntem Değerlendirme Editörü</h1>
+<p class="lede">Makalenizi ekleyin. Enki araştırma türünü belirlesin, MMAT 2018 ölçütlerini tek tek yanıtlasın. Her yanıtı gerekçesi ve kaynak metniyle inceleyin.</p>
+<ul class="vals">
+<li><span>01</span><div><b>Ön eleme.</b> Araştırma sorusu açık mı? Veriler bu soruyu yanıtlıyor mu?</div></li>
+<li><span>02</span><div><b>İlk değerlendirme.</b> Yapay zekâ, nitel veya nicel çalışmalarda 5, karma yöntem çalışmalarında 15 ölçütü inceler.</div></li>
+<li><span>03</span><div><b>Sonuç.</b> Puanı ve dayanaklarını görün. Gerekirse yanıtları düzeltin veya 1.000 TL karşılığında insan değerlendirmesi talep edin.</div></li>
+</ul>
+<div class="row gap"><button data-do="example" class="pri">Örnek sonucu gör →</button><button data-do="guide" class="link">MMAT kılavuzu</button></div>
 </div>
-<input type="file" id="file" accept="application/pdf,.pdf,.txt,.docx" multiple hidden>
-<p class="muted" id="pdfstate"></p>
-</div>
-<div>
-<label for="pname" class="muted">Çalışma adı (ör. Unwin vd., 2021)</label>
-<input type="text" id="pname" autocomplete="off">
-<label for="pabs" class="muted" style="display:block;margin-top:8px">Özet veya çalışma metni</label>
-<textarea id="pabs" placeholder="Özet ekleyin veya dosya yüklemeden incelemek için metni buraya yapıştırın."></textarea>
-<p class="muted" style="margin:6px 0 0">Ad ve özet, ardından eklenen dosyaya bağlanır.</p>
-</div>
-</div>
-<div class="row" style="margin-top:18px">
-<button class="pri" id="assess">SSAT ile değerlendir</button>
-<button data-do="library">Çalışmalarım (<span id="count">0</span>)</button>
-<button data-do="guide">Kılavuz</button>
-<button data-do="privacy" class="plain">Veri ve gizlilik</button></div>
-<p class="muted" id="stateHome" role="status">Yerel incelemede metin cihazınızda kalır. Dosya veya metin ekleyerek başlayabilirsiniz.</p>
-<div class="list" id="list"></div>
-<div class="row muted" id="examples" style="margin-top:18px">SSAT örnekleri
-<button class="plain" data-do="sample:0">Öğrenci memnuniyeti</button>
-<button class="plain" data-do="sample:1">Akran desteği ve başarı</button>
-<button class="plain" data-do="sample:2">Uzak eğitim deneyimleri</button></div>
-<div id="records"></div>
-</div></section>
-
-<section id="ssat" hidden><div class="wrap" id="view"></div></section>
+<aside class="offer"><div class="h">Çalışma ekle</div>
+<div class="pad stack">
+<div class="tabs"><button data-do="upload" class="on" id="upload">Dosya yükle</button><button data-do="paste" id="paste">Metin yapıştır</button></div>
+<div id="drop" class="drop" tabindex="0" role="button"><h3>Dosyanızı buraya bırakın</h3><p>veya bilgisayardan seçin</p><small>PDF, DOCX, TXT · Dosya başına 20 MB</small></div>
+<input type="file" id="file" accept=".txt,.docx,.pdf" multiple hidden>
+<textarea hidden id="text" rows="7" placeholder="Araştırmanın yöntem ve bulgularını içeren metni yapıştırın." aria-label="Araştırma metni"></textarea>
+<div id="queue"></div>
+<input id="name" type="text" maxlength="200" placeholder="Çalışma adı (isteğe bağlı)" aria-label="Çalışma adı">
+<div id="state" role="status" class="muted">Dosya cihazınızda okunur. Gönderilecek metni önce siz görürsünüz.</div>
+<button class="pri" id="begin" data-do="begin">Yapay zekâ ile değerlendir →</button>
+<button class="link" data-do="manual">Kendim değerlendireceğim</button>
+</div></aside></div></header>
+<div id="result" class="wrap" hidden></div>
+<section id="studies" hidden><div class="wrap"><div class="row between"><h2>Çalışmalarım</h2><button data-do="matrix">Karşılaştırma tablosu</button></div>
+<div class="muted">Bu sekmedeki çalışmalar geçicidir. Saklamak için sonuç ekranından hesabınıza kaydedin veya indirin.</div><div id="records" class="list"></div></div></section>
 </main>
-<footer class="foot"><div class="wrap">
-<h2>Bilimsel temel</h2>
-<p class="basis"><a href="SSAT-2026.pdf?v=5" target="_blank" rel="noopener"><b>SSAT 2026 White Paper</b> ↗</a></p>
-<p class="basis">Scientific Study Appraisal Tool · 9 modül, 12 boyut ve 54 ölçüt. Teknik belgede değerlendirme ilkeleri, kanıt bağlama kuralları, örnek incelemeler ve yöntem kaynakları yer alır.</p>
-<p class="note">Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu · <a href="https://orcid.org/0000-0001-8707-5918">ORCID 0000-0001-8707-5918</a> · <a href="mailto:mfirat@anadolu.edu.tr">mfirat@anadolu.edu.tr</a></p>
-<p class="note">SSAT 2026’nın geçerliği ve güvenirliği ampirik olarak sınanmadı.</p>
-<div class="sign"><span><b>SSAT 2026</b>, bir MitrÆnlil ürünüdür.</span><span>© 2026 Mitranlil Yapay Zekâ Entegrasyon Çözümleri A.Ş. · <a href="https://mitranlil.tr/">mitranlil.tr</a></span></div>
-</div></footer>
-<div id="ssatDialogs"><dialog id="dialog"></dialog><div id="ssatToast" hidden role="status"></div></div>
+<footer class="foot"><div class="wrap"><h2>Bilimsel temel</h2>
+<p class="basis"><a href="https://mixedmethodsappraisaltoolpublic.pbworks.com/w/page/24607821/FrontPage" target="_blank" rel="noopener"><b>Mixed Methods Appraisal Tool (MMAT), version 2018 ↗</b></a></p>
+<p class="note">Hong QN, Pluye P, Fàbregues S ve ark. (2018). Mixed Methods Appraisal Tool, version 2018. Canadian Intellectual Property Office, #1148552. Türkçe form, Atike Nilay Kublashvili ve çalışma arkadaşlarının 2020 çevirisine dayanır.</p>
+<div class="row"><a href="https://mixedmethodsappraisaltoolpublic.pbworks.com/w/page/127425674/Translations" target="_blank" rel="noopener">Türkçe form</a> · <a href="https://mixedmethodsappraisaltoolpublic.pbworks.com/w/page/71030694/FAQ" target="_blank" rel="noopener">Sık sorulan sorular</a> · <a href="https://mixedmethodsappraisaltoolpublic.pbworks.com/w/file/fetch/140056890/Reporting%20the%20results%20of%20the%20MMAT.pdf" target="_blank" rel="noopener">Puanların raporlanması</a> · <button class="link" data-do="privacy">Veri ve gizlilik</button></div>
+<p class="note">Enki bağımsız bir uygulamadır. MMAT eğitim ve araştırma için ücretsizdir. 1.000 TL ücret yalnızca isteğe bağlı uzman emeği içindir.</p>
+<div class="sign"><b>Enki</b> © 2026 Mitranlil Yapay Zekâ Entegrasyon Çözümleri A.Ş.</div></div></footer>
+<dialog id="dialog" aria-labelledby="dlgtitle"></dialog><div id="toast" role="status" hidden></div>
 </body></html>
