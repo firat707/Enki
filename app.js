@@ -322,6 +322,19 @@ function preview(d, forced = null) {
  <div id="activity" role="status"></div></div>`,
   );
   $("#context").oninput = () => ($("#consent").checked = false);
+  const activity = $("#activity");
+  fetch(window.ENKI_CONFIG.url + "/functions/v1/enki-mmat", {
+    method: "OPTIONS",
+    signal: AbortSignal.timeout(8000),
+  })
+    .then((response) => {
+      if (!response.ok) throw Error();
+    })
+    .catch(() => {
+      if (!activity.isConnected || busy || activity.textContent) return;
+      activity.innerHTML = '<div class="warn">Yapay zekâ hizmetine şu anda ulaşılamıyor. Dosyanız gönderilmedi. Daha sonra yeniden deneyebilir veya boş MMAT formuyla devam edebilirsiniz.</div>' +
+        btn("offline", "Boş MMAT formuna geç", "link");
+    });
 }
 async function runAI(b) {
   if (busy || !waiting) return;
@@ -616,7 +629,12 @@ function guide() {
     "MMAT 2018",
     `<div class="stack"><p>Birincil ampirik çalışmalar için kullanın. Derleme, kuramsal makale ve henüz veri toplamamış araştırma planlarında puanlama yapılmaz. Ekonomik değerlendirmeler ve tanısal doğruluk çalışmaları için özel araçlar gerekir.</p>
  <p>Önce iki ön eleme sorusunu inceleyin. Bir soruya “Hayır” veya “Belirtilmemiş” yanıtı verilirse çalışmanın uygunluğunu kontrol edin. Kapsam netleşene kadar Enki puan hesaplamaz.</p>
- <p>Yöntem bölümüne göre uygun çalışma türünü seçin. Karma yöntem için nitel bileşen, ilgili nicel bileşen ve bütünleştirme ayrı değerlendirilir.</p>
+ <p>Çalışma türü için yöntem bölümünü inceleyin. Rastgele örnekleme, müdahale gruplarına rastgele atama anlamına gelmez.</p>
+ <ol><li><b>Nitel</b> · Örneğin etnografi, fenomenoloji veya nitel durum çalışması.</li>
+ <li><b>Randomize kontrollü nicel</b> · Katılımcı veya kümelerin gruplara rastgele atandığı deneyler.</li>
+ <li><b>Randomize kontrollü olmayan nicel</b> · Yarı deneysel, kohort, olgu-kontrol veya analitik kesitsel çalışmalar.</li>
+ <li><b>Nicel betimsel</b> · Betimsel tarama, prevalans çalışması veya olgu serisi.</li>
+ <li><b>Karma yöntem</b> · Türkçe formdaki “Karışık yöntemli çalışmalar” grubu. Nitel ve nicel bileşenler ile bunların bütünleştirilmesi ayrı değerlendirilir.</li></ol>
  <p><b>Evet</b> ölçüt karşılanıyor. <b>Hayır</b> karşılanmıyor. <b>Belirtilmemiş</b> (Can’t tell) yeterli veya açık bilgi yok. Gerekirse ek yayını inceleyin ya da yazara danışın.</p>
  <p>Beş yanıtta her Evet bir puan getirir. Karma yöntemde üç grubun en düşük puanı kullanılır. Bu isteğe bağlı özet tek başına kalite kararı veya dışlama eşiği değildir.</p>
  <p>İki araştırmacının bağımsız değerlendirme yapması önerilir. Bunun için boş formdan başlayın ve ilk yanıtları aktarmayın. Aynı sekmedeki iki rol birbirine açıktır. Yapay zekâ bir insan değerlendiricinin yerini tutmaz.</p>
@@ -787,6 +805,13 @@ async function action(cmd, b) {
     case "home":
       home();
       break;
+    case "offline": {
+      if (!waiting || busy) return;
+      const original = waiting.d;
+      waiting = null;
+      changeType(original);
+      break;
+    }
     case "begin":
       preview(source());
       break;

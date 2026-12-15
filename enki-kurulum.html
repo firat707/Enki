@@ -12,6 +12,6 @@
 <a href="supabase/functions/enki-mmat/index.ts" download>index.ts dosyasını indir</a>
 <script>
 const area=document.querySelector('#code'),b=document.querySelector('#copy'),out=document.querySelector('#status')
-fetch('supabase/functions/enki-mmat/index.ts').then(async r=>{const code=await r.text();if(!r.ok||!code.startsWith('// Enki'))throw Error();area.value=code;b.disabled=false}).catch(()=>out.textContent='Dosyayı indirme bağlantısını kullanın.')
+fetch('supabase/functions/enki-mmat/index.ts', {cache:'no-store'}).then(async r=>{const code=await r.text();if(!r.ok||!code.startsWith('// Enki'))throw Error();area.value=code;b.disabled=false}).catch(()=>out.textContent='Dosyayı indirme bağlantısını kullanın.')
 b.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);out.textContent='Kopyalandı.'}catch{area.select();out.textContent='Ctrl+C veya ⌘C ile kopyalayın.'}}
 </script></body></html>

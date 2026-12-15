@@ -119,7 +119,7 @@ export async function handle(req: Request): Promise<Response> {
     });
     if (!limit.ok) return fail(503, "Veritabanı kurulumunu kontrol edin.");
     if ((await limit.json()) !== true)
-      return fail(429, "Günlük SSAT istek sınırı doldu.");
+      return fail(429, "Günlük yapay zekâ istek sınırı doldu.");
 
     const model =
       Deno.env.get("ENKI_GROQ_MODEL") ||
