@@ -14,21 +14,13 @@ Prof. Dr. Mehmet Fırat · Mitranlil AI kurucusu · [ORCID](https://orcid.org/00
 - Ön eleme soruları puana katılmaz. Enki her ikisi de “Evet” olduğunda ve ilgili tüm ölçütler yanıtlandığında beş üzerinden karşılanan ölçüt sayısını ve yüzdesini hesaplar. Karma yöntemde nitel, nicel ve karma yöntem grupları için ayrı sonuçlar ve en düşük grup puanı gösterilir. Yetersiz bilgi ile olumsuz yanıt ayrı raporlanır. Tek puana dayalı kalite sınıfı veya dışlama eşiği uygulanmaz.
 - Sonuçları yazdırın, PDF olarak saklayın veya CSV indirin. Birden fazla çalışmayı tablo halinde karşılaştırabilirsiniz.
 
-## Hesaplar ve uzman talepleri
+## Hesaplar ve iletişim
 
 Mevcut Supabase kurulumunda SQL değişikliği gerekmez. Yeni Edge Function adı `enki-mmat`. Kod [index.ts](supabase/functions/enki-mmat/index.ts) içindedir. `GROQ_API_KEY` yalnızca Supabase Secrets alanında tutulur. Mevcut kullanım kotası ortaktır.
 
 Hesaba kaydedilen raporlar, seçilmiş alıntıları, notları ve yanıtları içerir. Tam dosya saklanmaz. Mevcut `public.ssat_reports` tablosunda Enki kayıtlarının `report.product` alanı `enki-mmat-2018` değerini taşır. Satır düzeyi güvenlik, kullanıcıların kendi kayıtlarını görmesini sağlar.
 
-**1.000 TL** çalışma başına isteğe bağlı insan değerlendirmesi ücretidir. Kullanıcının onayı ile başlık, ad, e-posta, varsa not ve talep numarası saklanır. Yetkili ekip Supabase Table Editor içinde başlığı “Enki · Uzman talebi” ile başlayan satırları takip eder. Aşağıdaki sorgu yönetici içindir. Kullanıcı beyanlarını iletişim sırasında doğrulayın. Otomatik tahsilat, e-posta veya belge aktarımı yoktur.
-
-```sql
-select id, created_at, owner_id, report
-from public.ssat_reports
-where report->>'product' = 'enki-mmat-2018'
-  and report->>'kind' = 'expert'
-order by created_at desc;
-```
+Enki tamamen ücretsizdir. İnsan editör değerlendirmesi için **bilgi@mitranlil.tr** adresine yazabilirsiniz.
 
 ## Bilimsel kaynaklar
 

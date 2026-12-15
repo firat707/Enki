@@ -545,7 +545,7 @@ function render() {
  ${r === "cons" ? btn("agree", "Uyuşan yanıtları doldur", "noprint") : ""}
  <div id="scoreBlock">${scoreBlock(d, r)}</div>
  ${no.length || uncertain.length ? `<div class="warn"><b>İncelenecek ölçütler</b> ${[...no, ...uncertain].map((id) => `<a href="#row-${id}">${id} · ${answers[rows[id].a]}</a>`).join(" &nbsp; ")}</div>` : ""}
- ${!d.example ? `<div class="row between expert noprint"><div><b>İnsan değerlendirmesi · 1.000 TL</b>${small("İsteğe bağlı, çalışma başına uzman incelemesi.")}</div>${btn("expert", "Uzman incelemesi talep et", "pri")}</div>` : ""}
+ <p class="expert noprint">İnsan editör değerlendirmesi için <b>bilgi@mitranlil.tr</b></p>
  ${["S", ...gs].map((g) => `<section class="group"><h2>${g === "S" ? "Ön eleme soruları" : g + " · " + categories[g]}</h2>${(g === "S" ? codes : groupIds(g)).map((id) => `<div id="row-${id}">${row(d, id, r)}</div>`).join("")}</section>`).join("")}
  ${a ? `<p>İki değerlendiricinin ${a.n} ortak yöntem yanıtında uyum %${(100 * a.p).toFixed(1)}, Cohen κ ${a.k === null ? "tanımsız" : a.k.toFixed(3)}. ${d.copied ? "İlk yanıtlardan kopyalama yapıldı. Bağımsız değerlendirme olarak yorumlamayın." : ""}</p>` : ""}
  <p class="muted">Hong ve ark. (2018) · Mixed Methods Appraisal Tool, version 2018 · Enki</p>`;
@@ -670,55 +670,6 @@ async function save() {
   records();
   toast("Raporun bir kopyası hesabınıza kaydedildi.");
 }
-function expert() {
-  if (!checkSession()) return;
-  if (current.example) return;
-  dialog(
-    "İnsan değerlendirmesi",
-    `<form id="request" class="stack"><h3>${esc(current.name)}</h3><strong>Çalışma başına 1.000 TL</strong>
- <p>Bir uzman, araştırmanızı MMAT 2018 ölçütleriyle değerlendirecek. Talep şimdi kaydedilir. Ödeme ve belge paylaşımı için ekip sizinle ayrıca iletişim kurar. Bu işlem ücret tahsil etmez.</p>
- ${small("İletişim · " + session.user.email)}<label>Adınız ve soyadınız<input type="text" id="person" required maxlength="120"></label><label>Not (isteğe bağlı)<textarea id="details" maxlength="900" placeholder="Özel inceleme ihtiyacınızı yazın."></textarea></label>
- <label><input type="checkbox" required> Başlık, ad, e-posta ve notumu uzman incelemesi için Mitranlil ile paylaşmayı kabul ediyorum. Makale dosyası aktarılmaz.</label>
- <button class="pri">1.000 TL için talep oluştur</button></form>`,
-  );
-  const d = current;
-  $("#request").onsubmit = async (e) => {
-    e.preventDefault();
-    const b = e.submitter;
-    b.disabled = true;
-    try {
-      const name = $("#person").value.trim();
-      if (!name) throw Error("Adınızı girin.");
-      const entry = {
-        product: recordKey,
-        kind: "expert",
-        claims: [],
-        name,
-        email: session.user.email,
-        studyTitle: d.name,
-        priceTRY: 1000,
-        comment: $("#details").value.trim(),
-        status: "Talep alındı",
-      };
-      const { data, error: err } = await archive()
-        .insert({
-          title: ("Enki · Uzman talebi · " + d.name).slice(0, 220),
-          report: entry,
-        })
-        .select("id")
-        .single();
-      if (err) throw Error("Talep kaydedilemedi. Lütfen yeniden deneyin.");
-      dialog(
-        "Talebiniz kaydedildi",
-        `<p>${esc(d.name)}</p><p>Talep numarası <b>${esc(data.id)}</b></p><p>Henüz ücret alınmadı. Talep kaydınızı Hesabım bölümünden açabilirsiniz.</p>${btn("close", "Tamam", "pri")}`,
-      );
-    } catch (e) {
-      error(e);
-    } finally {
-      b.disabled = false;
-    }
-  };
-}
 async function historyList() {
   if (!checkSession()) return;
   const uid = session.user.id;
@@ -752,7 +703,7 @@ async function fetchItem(id, remove) {
   if (r?.kind === "expert")
     return dialog(
       "Uzman talebi",
-      `<p>${esc(r.studyTitle)}</p><p>${esc(r.status)} · 1.000 TL</p>${small(id)}<p>${esc(r.comment)}</p>${btn("history", "Hesabım")}`,
+      `<p>${esc(r.studyTitle)}</p><p>${esc(r.status)}</p>${small(id)}<p>${esc(r.comment)}</p>${btn("history", "Hesabım")}`,
     );
   const s = r?.study;
   if (
@@ -843,9 +794,6 @@ async function action(cmd, b) {
         b.disabled = false;
       }
       break;
-    case "expert":
-      expert();
-      break;
     case "history":
       await historyList();
       break;
@@ -859,7 +807,7 @@ async function action(cmd, b) {
     case "privacy":
       dialog(
         "Veri ve gizlilik",
-        `<p>Yerel dosya okuma ve boş form bu sekmede çalışır. Metinler otomatik olarak hesaba kaydedilmez.</p><p>Yapay zekâ ilk incelemesi, onayladığınız metni Supabase üzerinden Groq’a gönderir. Araştırma izninizi kontrol edin ve kimlik bilgilerini çıkarın.</p><p>Hesap kaydı seçildiğinde rapor, başlık, alıntılar ve notlar Supabase üzerinde saklanır. Uzman talebi iletişim ve başlık bilgilerinizi içerir. Hesabınızdan çıkmanız açık sekmedeki verileri temizlemez.</p><a href="assets/NOTICE.txt">Yazılım lisansları</a>`,
+        `<p>Yerel dosya okuma ve boş form bu sekmede çalışır. Metinler otomatik olarak hesaba kaydedilmez.</p><p>Yapay zekâ ilk incelemesi, onayladığınız metni Supabase üzerinden Groq’a gönderir. Araştırma izninizi kontrol edin ve kimlik bilgilerini çıkarın.</p><p>Hesap kaydı seçildiğinde rapor, başlık, alıntılar ve notlar Supabase üzerinde saklanır. Hesabınızdan çıkmanız açık sekmedeki verileri temizlemez.</p><a href="assets/NOTICE.txt">Yazılım lisansları</a>`,
       );
       break;
     case "lang":
