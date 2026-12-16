@@ -940,3 +940,33 @@ dialog.wide {
     font-size: 12px;
   }
 }
+.langs {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.langs button {
+  font-size: 12px;
+  padding: 6px 9px;
+  border-radius: 6px;
+}
+.langs [aria-pressed="true"] {
+  color: white;
+  background: var(--navy);
+}
+@media (max-width: 540px) {
+  header .wrap {
+    flex-wrap: wrap;
+  }
+  nav {
+    display: contents;
+  }
+  nav .langs {
+    margin-left: auto;
+  }
+  nav > button {
+    order: 2;
+    flex-basis: 48%;
+  }
+}

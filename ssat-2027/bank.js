@@ -369,3 +369,53 @@ Seçim ve veri çıkarma süreci tanımlı mı?|İş bölümünü, anlaşmazlık
 Yanlılık değerlendirmesi ile sentez planı uyumlu mu?|Desene göre araç seçimini ve sonuçların hangi koşullarda birleştirileceğini inceleyin.|yanlılık sentez analiz`,
   "Plan",
 );
+
+import { onLanguage, english } from "./locale.js";
+import { translations } from "./criteria.js";
+const original = structuredClone(sections);
+const kinds = {
+  Uygunluk: "Screening",
+  Yöntem: "Methods",
+  Etik: "Ethics",
+  Raporlama: "Reporting",
+  Plan: "Plan",
+};
+onLanguage(() => {
+  for (const [code, block] of Object.entries(sections)) {
+    const base = original[code],
+      [title, ...items] = translations[code];
+    block.title = english ? title : base.title;
+    block.kind = english ? kinds[base.kind] || base.kind : base.kind;
+    block.items.forEach((item, index) => {
+      const source = base.items[index],
+        fields = items[index];
+      item.q = english ? source.en || fields[0] : source.q;
+      item.tip = english ? fields.at(-1) : source.tip;
+      const words =
+        (source.en || fields[0]).toLowerCase().match(/[a-z]{6,}/g) || [];
+      item.terms = [
+        ...new Set([
+          ...source.terms.split(" "),
+          ...words.filter(
+            (w) =>
+              ![
+                "between",
+                "addressed",
+                "appropriate",
+                "considered",
+                "assessed",
+                "suitable",
+                "adequate",
+                "clearly",
+                "examined",
+                "research",
+                "reported",
+                "justified",
+                "defined",
+              ].includes(w),
+          ),
+        ]),
+      ].join(" ");
+    });
+  }
+});
